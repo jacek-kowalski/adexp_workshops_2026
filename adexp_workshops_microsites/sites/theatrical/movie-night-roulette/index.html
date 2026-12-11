@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080, initial-scale=1">
+<title>Movie Night Roulette</title>
+<style>
+    /* =====================================================================
+       Design tokens
+       ink     #0b0b0d  — night black
+       paper   #f4f1ea  — primary text
+       muted   #77747c  — hints / secondary text
+       signal  #ff5a36  — the single accent (focus, reel centre, kickers)
+       Type: 'Arial Black' (display) / 'Helvetica Neue' (UI). Radius 4px.
+       Layout (1920x1080 stage): content column x 96–1824, top 200.
+       ===================================================================== */
+    html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: #0b0b0d;
+        overflow: hidden;
+    }
+    body {
+        font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        color: #f4f1ea;
+        -webkit-font-smoothing: antialiased;
+    }
+    #stage {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #0b0b0d;
+        transform-origin: top left;
+    }
+    .fill {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1920px;
+        height: 1080px;
+        pointer-events: none;
+    }
+
+    /* Ambient glow + film grain */
+    #glow {
+        background:
+            radial-gradient(900px 700px at 1700px 120px, rgba(255, 90, 54, 0.22), rgba(255, 90, 54, 0) 70%),
+            radial-gradient(800px 600px at 120px 1000px, rgba(255, 90, 54, 0.10), rgba(255, 90, 54, 0) 70%);
+    }
+    #grain {
+        opacity: 0.07;
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    }
+
+    /* Top bar */
+    .topbar {
+        position: absolute;
+        left: 96px;
+        top: 56px;
+        width: 1728px;
+        height: 30px;
+        font-size: 22px;
+        letter-spacing: 0.3em;
+        text-transform: uppercase;
+        color: #77747c;
+    }
+    #brand { position: absolute; left: 0; top: 0; }
+    #progress { position: absolute; right: 0; top: 0; text-align: right; color: #f4f1ea; }
+
+    .hint {
+        position: absolute;
+        left: 96px;
+        top: 1020px;
+        font-size: 22px;
+        letter-spacing: 0.08em;
+        color: #77747c;
+        pointer-events: none;
+    }
+
+    /* Screens: stacked, crossfade + rise */
+    .screen {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1920px;
+        height: 1080px;
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(30px);
+        transition: opacity 0.7s ease, transform 0.7s ease, visibility 0.7s;
+    }
+    .screen.is-active {
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+    }
+
+    .kicker {
+        position: absolute;
+        left: 96px;
+        top: 200px;
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: 0.25em;
+        text-transform: uppercase;
+        color: #ff5a36;
+    }
+
+    /* Shared focusable states */
+    [data-focus] {
+        font-family: inherit;
+        cursor: pointer;
+        transition: background 0.25s ease, color 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+    }
+    [data-focus].is-focused {
+        background: #ff5a36 !important;
+        border-color: #ff5a36 !important;
+        color: #0b0b0d !important;
+        transform: scale(1.04);
+    }
+
+    /* ===== Intro ===== */
+    #s-intro .ring {
+        position: absolute;
+        left: 1360px;
+        top: 420px;
+        width: 480px;
+        height: 480px;
+        border: 2px dashed rgba(255, 90, 54, 0.55);
+        border-radius: 50%;
+        -webkit-animation: spin 48s linear infinite;
+        animation: spin 48s linear infinite;
+    }
+    #s-intro .ring::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: -10px;
+        width: 18px;
+        height: 18px;
+        margin-left: -9px;
+        border-radius: 50%;
+        background: #ff5a36;
+    }
+    #s-intro .ring-inner {
+        position: absolute;
+        left: 1460px;
+        top: 520px;
+        width: 280px;
+        height: 280px;
+        border: 2px solid rgba(244, 241, 234, 0.18);
+        border-radius: 50%;
+        -webkit-animation: spin 24s linear infinite reverse;
+        animation: spin 24s linear infinite reverse;
+    }
+    @-webkit-keyframes spin { from { -webkit-transform: rotate(0deg); } to { -webkit-transform: rotate(360deg); } }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    .hero-title {
+        position: absolute;
+        left: 96px;
+        top: 250px;
+        margin: 0;
+        font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif;
+        font-weight: 900;
+        font-size: 200px;
+        line-height: 0.86;
+        letter-spacing: -0.02em;
+        text-transform: uppercase;
+    }
+    .outline {
+        color: transparent;
+        -webkit-text-fill-color: transparent;
+        -webkit-text-stroke: 3px #f4f1ea;
+    }
+    .hero-sub {
+        position: absolute;
+        left: 96px;
+        top: 680px;
+        width: 760px;
+        margin: 0;
+        font-size: 32px;
+        line-height: 1.45;
+        color: #a9a6a0;
+    }
+
+    /* Buttons */
+    .btn {
+        position: absolute;
+        height: 96px;
+        padding: 0 56px;
+        border: 2px solid #f4f1ea;
+        border-radius: 4px;
+        background: transparent;
+        color: #f4f1ea;
+        font-family: 'Helvetica Neue', Arial, sans-serif;
+        font-size: 32px;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        box-sizing: border-box;
+        outline: none;
+    }
+    #btnStart { left: 96px; top: 860px; width: 460px; }
+    #s-result .btn { position: relative; display: inline-block; height: 88px; padding: 0 36px; font-size: 26px; margin-right: 16px; vertical-align: top; }
+
+    /* ===== Quiz ===== */
+    .q-title {
+        position: absolute;
+        left: 96px;
+        top: 255px;
+        width: 1500px;
+        margin: 0;
+        font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif;
+        font-weight: 900;
+        font-size: 104px;
+        line-height: 1.0;
+        letter-spacing: -0.015em;
+    }
+    .options {
+        position: absolute;
+        left: 96px;
+        top: 560px;
+        width: 1728px;
+        height: 380px;
+    }
+    .opt {
+        position: absolute;
+        top: 0;
+        width: 544px;
+        height: 380px;
+        padding: 0;
+        background: #16161a;
+        border: 2px solid #2a2a31;
+        border-radius: 4px;
+        color: #f4f1ea;
+        text-align: left;
+        box-sizing: border-box;
+        outline: none;
+    }
+    .opt.c1 { left: 0; }
+    .opt.c2 { left: 580px; }
+    .opt.c3 { left: 1160px; }
+    .opt .num {
+        position: absolute;
+        left: 34px;
+        top: 10px;
+        font-family: 'Arial Black', Arial, sans-serif;
+        font-weight: 900;
+        font-size: 190px;
+        line-height: 1;
+        color: transparent;
+        -webkit-text-fill-color: transparent;
+        -webkit-text-stroke: 2px #f4f1ea;
+    }
+    .opt.is-focused .num { -webkit-text-stroke-color: #0b0b0d; }
+    .opt .tag {
+        position: absolute;
+        right: 36px;
+        top: 36px;
+        font-size: 20px;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        opacity: 0.55;
+    }
+    .opt .label {
+        position: absolute;
+        left: 40px;
+        right: 40px;
+        bottom: 36px;
+        font-size: 58px;
+        font-weight: 800;
+        line-height: 1.05;
+    }
+
+    /* ===== Spin ===== */
+    .spin-title {
+        position: absolute;
+        left: 96px;
+        top: 255px;
+        margin: 0;
+        font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif;
+        font-size: 84px;
+        font-weight: 900;
+        line-height: 1;
+    }
+    .reel-window {
+        position: absolute;
+        left: 360px;
+        top: 350px;
+        width: 1200px;
+        height: 650px;
+        overflow: hidden;
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 26%, #000 74%, transparent 100%);
+        mask-image: linear-gradient(to bottom, transparent 0%, #000 26%, #000 74%, transparent 100%);
+    }
+    .reel-band {
+        position: absolute;
+        left: 360px;
+        top: 610px;   /* reel-window top 350 + centre slot 260 */
+        width: 1200px;
+        height: 130px;
+        border-top: 2px solid #ff5a36;
+        border-bottom: 2px solid #ff5a36;
+        box-sizing: border-box;
+        pointer-events: none;
+    }
+    .reel-track {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1200px;
+        will-change: transform;
+    }
+    .reel-item {
+        height: 130px;
+        line-height: 130px;
+        padding: 0 40px;
+        box-sizing: border-box;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif;
+        font-weight: 900;
+        font-size: 60px;
+        color: rgba(244, 241, 234, 0.3);
+    }
+    .reel-item.is-center { color: #ff5a36; }
+    .reel-item {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .reel-poster {
+        flex: 0 0 auto;
+        width: 84px;
+        height: 118px;
+        margin-right: 30px;
+        object-fit: cover;
+        border-radius: 2px;
+        opacity: 0.35;
+        background: #16161a;
+    }
+    .reel-item.is-center .reel-poster { opacity: 1; }
+    .reel-title {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        line-height: 1.1;
+        font-size: 56px;
+    }
+
+    /* ===== Result ===== */
+    .res-col {
+        position: absolute;
+        left: 96px;
+        top: 250px;
+        width: 1000px;
+    }
+    .res-title {
+        margin: 0;
+        font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif;
+        font-size: 150px;
+        font-weight: 900;
+        line-height: 0.92;
+        text-transform: uppercase;
+        letter-spacing: -0.01em;
+    }
+    .res-meta {
+        margin-top: 36px;
+        font-size: 30px;
+        letter-spacing: 0.06em;
+        color: #a9a6a0;
+    }
+    .res-blurb {
+        margin: 22px 0 0 0;
+        width: 900px;
+        font-size: 36px;
+        line-height: 1.4;
+    }
+    .res-buttons { margin-top: 60px; height: 96px; }
+    .res-poster {
+        position: absolute;
+        left: 1240px;
+        top: 200px;
+        width: 380px;
+        height: 570px;
+        object-fit: cover;
+        border: 2px solid #2a2a31;
+        border-radius: 4px;
+        background: #16161a;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+    }
+    .chip {
+        display: inline-block;
+        margin-right: 16px;
+        margin-bottom: 16px;
+        padding: 14px 26px;
+        border: 2px solid #ff5a36;
+        border-radius: 4px;
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #ff5a36;
+    }
+    .res-chips { position: absolute; left: 1240px; top: 800px; width: 640px; }
+
+    /* ===== Trailer overlay ===== */
+    .trailer {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1920px;
+        height: 1080px;
+        z-index: 10;
+        background: rgba(7, 7, 9, 0.94);
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.4s ease, visibility 0.4s;
+    }
+    .trailer.is-open { opacity: 1; visibility: visible; }
+    .trailer-cap {
+        position: absolute;
+        left: 96px;
+        top: 120px;
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: 0.25em;
+        text-transform: uppercase;
+        color: #ff5a36;
+    }
+    .trailer-frame {
+        position: absolute;
+        left: 240px;
+        top: 200px;
+        width: 1440px;
+        height: 810px;
+        background: #000;
+        border: 2px solid #2a2a31;
+        border-radius: 4px;
+        overflow: hidden;
+    }
+    .trailer-frame iframe {
+        width: 100%;
+        height: 100%;
+        display: block;
+        border: 0;
+    }
+    .trailer-close {
+        position: absolute;
+        left: 240px;
+        top: 920px;
+        width: 520px;
+        height: 96px;
+        font-size: 28px;
+    }
+</style>
+</head>
+<body>
+<div id="stage">
+    <div class="fill" id="glow"></div>
+    <div class="fill" id="grain"></div>
+
+    <div class="topbar">
+        <div id="brand">Movie Night Roulette</div>
+        <div id="progress">Intro</div>
+    </div>
+
+    <!-- ===== Intro ===== -->
+    <section class="screen" id="s-intro">
+        <div class="ring"></div>
+        <div class="ring-inner"></div>
+        <h1 class="hero-title">Movie<br><span class="outline">Roulette</span></h1>
+        <p class="hero-sub">Answer two quick questions and let the reel pick tonight&rsquo;s movie for you. No endless scrolling.</p>
+        <button class="btn" id="btnStart" data-focus data-action="start">Start &middot; OK</button>
+    </section>
+
+    <!-- ===== Question 1 ===== -->
+    <section class="screen" id="s-q1">
+        <div class="kicker">Question 01 of 02</div>
+        <h2 class="q-title">What are you in the mood for?</h2>
+        <div class="options">
+            <button class="opt c1" data-focus data-action="mood:funny" data-num="1">
+                <span class="num">1</span><span class="tag">Press 1</span>
+                <span class="label">Funny sitcom</span>
+            </button>
+            <button class="opt c2" data-focus data-action="mood:thriller" data-num="2">
+                <span class="num">2</span><span class="tag">Press 2</span>
+                <span class="label">A chilly thriller</span>
+            </button>
+            <button class="opt c3" data-focus data-action="mood:romcom" data-num="3">
+                <span class="num">3</span><span class="tag">Press 3</span>
+                <span class="label">Relaxing rom-com</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- ===== Question 2 ===== -->
+    <section class="screen" id="s-q2">
+        <div class="kicker">Question 02 of 02 &middot; follow-up</div>
+        <h2 class="q-title" id="q2Title"></h2>
+        <div class="options" id="q2Options"></div>
+    </section>
+
+    <!-- ===== Lottery ===== -->
+    <section class="screen" id="s-spin">
+        <div class="kicker">Rolling the reel</div>
+        <h2 class="spin-title">Finding tonight&rsquo;s movie&hellip;</h2>
+        <div class="reel-window" id="reelWindow">
+            <div class="reel-track" id="reelTrack"></div>
+        </div>
+        <div class="reel-band"></div>
+    </section>
+
+    <!-- ===== Suggestion ===== -->
+    <section class="screen" id="s-result">
+        <div class="res-col">
+            <div class="kicker" style="position:relative;left:0;top:0;">Tonight&rsquo;s pick</div>
+            <h2 class="res-title" id="resTitle" style="margin-top:28px;">&nbsp;</h2>
+            <div class="res-meta" id="resMeta"></div>
+            <p class="res-blurb" id="resBlurb"></p>
+            <div class="res-buttons">
+                <button class="btn" data-focus data-action="trailer" id="btnTrailer">Watch trailer</button>
+                <button class="btn" data-focus data-action="again" id="btnAgain">Spin again</button>
+                <button class="btn" data-focus data-action="restart" id="btnRestart">Start over</button>
+            </div>
+        </div>
+        <img class="res-poster" id="resPoster" alt="">
+        <div class="res-chips" id="resChips"></div>
+    </section>
+
+    <!-- ===== Trailer overlay (opened from the suggestion) ===== -->
+    <div class="trailer" id="trailer">
+        <div class="trailer-cap" id="trailerCap"></div>
+        <div class="trailer-frame" id="trailerBox">
+            <div id="trailerPlayer"></div>
+        </div>
+        <button class="btn trailer-close" data-focus data-action="closeTrailer">Close &middot; RETURN</button>
+    </div>
+
+    <div class="hint" id="hint">&#9664; &#9654; move &middot; OK select &middot; RETURN back &middot; 1&ndash;3 quick pick</div>
+</div>
+
+<script>
+// ---------------------------------------------------------------------------
+// Scaling: author at 1920x1080, scale the whole stage to the real panel.
+// ---------------------------------------------------------------------------
+var STAGE_W = 1920, STAGE_H = 1080;
+var stage = document.getElementById('stage');
+function scaleStage() {
+    var scale = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
+    stage.style.transform = 'scale(' + scale + ')';
+    stage.style.left = ((window.innerWidth - STAGE_W * scale) / 2) + 'px';
+    stage.style.top = ((window.innerHeight - STAGE_H * scale) / 2) + 'px';
+}
+
+// ---------------------------------------------------------------------------
+// Remote keys: each logical key maps to acceptable keyCodes (Samsung + desktop)
+// ---------------------------------------------------------------------------
+var KeyCodes = {
+    ENTER:  [13, 29443],
+    RETURN: [10009, 88],   // 88 = X key, desktop testing
+    EXIT:   [10182, 45],
+    LEFT:   [37],
+    RIGHT:  [39],
+    UP:     [38, 29460],
+    DOWN:   [40, 29461],
+    NUM1:   [49, 97],
+    NUM2:   [50, 98],
+    NUM3:   [51, 99]
+};
+function matches(code, name) {
+    var list = KeyCodes[name];
+    for (var i = 0; i < list.length; i++) {
+        if (list[i] === code) return true;
+    }
+    return false;
+}
+
+// ---------------------------------------------------------------------------
+// Catalogue: mood (Q1) + main character (Q2) tags per title
+// ---------------------------------------------------------------------------
+var CATALOG = [
+    { t: 'Superbad',                 y: 2007, mood: 'funny',    hero: 'student', g: 'Comedy',
+      b: 'Two high-school best friends try to make the most of their last night before college.' },
+    { t: 'Step Brothers',            y: 2008, mood: 'funny',    hero: 'married', g: 'Comedy',
+      b: 'Two grown men are forced to share a house, and a bunk bed, after their parents marry.' },
+    { t: 'Hot Fuzz',                 y: 2007, mood: 'funny',    hero: 'badboy',  g: 'Comedy',
+      b: 'A by-the-book London cop is transferred to a sleepy village where nothing ever happens.' },
+    { t: 'The Hangover',             y: 2009, mood: 'funny',    hero: 'badboy',  g: 'Comedy',
+      b: 'Three friends wake up in Las Vegas with no memory, a tiger and a missing groom.' },
+    { t: 'Bridesmaids',              y: 2011, mood: 'funny',    hero: 'married', g: 'Comedy',
+      b: 'A maid of honour’s life unravels as she tries to outdo her best friend’s wedding.' },
+    { t: 'Booksmart',                y: 2019, mood: 'funny',    hero: 'student', g: 'Comedy',
+      b: 'Two overachieving seniors realise they should have partied too, and try to fix it in one night.' },
+
+    { t: 'Se7en',                    y: 1995, mood: 'thriller', hero: 'badboy',  g: 'Thriller',
+      b: 'Two detectives hunt a killer who builds his crimes around the seven deadly sins.' },
+    { t: 'Gone Girl',                y: 2014, mood: 'thriller', hero: 'married', g: 'Thriller',
+      b: 'A husband becomes the prime suspect when his wife vanishes on their fifth anniversary.' },
+    { t: 'Donnie Darko',             y: 2001, mood: 'thriller', hero: 'student', g: 'Thriller',
+      b: 'A troubled teenager is haunted by a giant rabbit who predicts the end of the world.' },
+    { t: 'Drive',                    y: 2011, mood: 'thriller', hero: 'badboy',  g: 'Thriller',
+      b: 'A silent Hollywood stunt driver moonlights as a getaway driver and falls for his neighbour.' },
+    { t: 'Prisoners',                y: 2013, mood: 'thriller', hero: 'married', g: 'Thriller',
+      b: 'When two girls vanish, a desperate father takes the investigation into his own hands.' },
+    { t: 'Memento',                  y: 2000, mood: 'thriller', hero: 'badboy',  g: 'Thriller',
+      b: 'A man who cannot form new memories hunts the killer of his wife, one Polaroid at a time.' },
+
+    { t: 'When Harry Met Sally…', y: 1989, mood: 'romcom', hero: 'student', g: 'Rom-com',
+      b: 'Two friends debate whether men and women can ever really just be friends.' },
+    { t: 'Crazy, Stupid, Love.',     y: 2011, mood: 'romcom',   hero: 'married', g: 'Rom-com',
+      b: 'A newly dumped husband takes dating advice from a suave ladies’ man.' },
+    { t: 'Notting Hill',             y: 1999, mood: 'romcom',   hero: 'student', g: 'Rom-com',
+      b: 'A shy London bookseller’s quiet life turns upside down when a famous actress walks in.' },
+    { t: 'Before Sunrise',           y: 1995, mood: 'romcom',   hero: 'student', g: 'Rom-com',
+      b: 'Two strangers on a train spend one night wandering Vienna and talking until dawn.' },
+    { t: 'The Proposal',             y: 2009, mood: 'romcom',   hero: 'badboy',  g: 'Rom-com',
+      b: 'A demanding boss forces her assistant into a fake engagement to avoid deportation.' },
+    { t: 'Love Actually',            y: 2003, mood: 'romcom',   hero: 'married', g: 'Rom-com',
+      b: 'Interlocking love stories unfold across London in the five weeks before Christmas.' }
+];
+
+// Real posters, taken from each film's Wikipedia infobox (Wikimedia-hosted).
+// `thumb` is a small copy for the reel; `full` is used on the result screen.
+// Order matches CATALOG above.
+var POSTERS = [
+    { thumb: 'https://thumb.wikimedia.org/wikipedia/en/thumb/8/8b/Superbad_Poster.png/250px-Superbad_Poster.png',
+      full:  'https://upload.wikimedia.org/wikipedia/en/8/8b/Superbad_Poster.png' },
+    { thumb: 'https://upload.wikimedia.org/wikipedia/en/thumb/d/d9/StepbrothersMP08.jpg/250px-StepbrothersMP08.jpg',
+      full:  'https://upload.wikimedia.org/wikipedia/en/d/d9/StepbrothersMP08.jpg' },
+    { thumb: 'https://thumb.wikimedia.org/wikipedia/en/thumb/c/c9/HotFuzzUKposter.jpg/250px-HotFuzzUKposter.jpg',
+      full:  'https://upload.wikimedia.org/wikipedia/en/c/c9/HotFuzzUKposter.jpg' },
+    { thumb: 'https://thumb.wikimedia.org/wikipedia/en/thumb/b/b9/Hangoverposter09.jpg/250px-Hangoverposter09.jpg',
+      full:  'https://upload.wikimedia.org/wikipedia/en/b/b9/Hangoverposter09.jpg' },
+    { thumb: 'https://thumb.wikimedia.org/wikipedia/en/thumb/d/df/BridesmaidsPoster.jpg/250px-BridesmaidsPoster.jpg',
+      full:  'https://upload.wikimedia.org/wikipedia/en/d/df/BridesmaidsPoster.jpg' },
+    { thumb: 'https://upload.wikimedia.org/wikipedia/en/thumb/0/09/Booksmart_%282019_film_poster%29.png/250px-Booksmart_%282019_film_poster%29.png',
+      full:  'https://upload.wikimedia.org/wikipedia/en/0/09/Booksmart_%282019_film_poster%29.png' },
+    { thumb: 'https://upload.wikimedia.org/wikipedia/en/thumb/6/68/Seven_%28movie%29_poster.jpg/250px-Seven_%28movie%29_poster.jpg',
+      full:  'https://upload.wikimedia.org/wikipedia/en/6/68/Seven_%28movie%29_poster.jpg' },
+    { thumb: 'https://upload.wikimedia.org/wikipedia/en/thumb/0/05/Gone_Girl_Poster.jpg/250px-Gone_Girl_Poster.jpg',
+      full:  'https://upload.wikimedia.org/wikipedia/en/0/05/Gone_Girl_Poster.jpg' },
+    { thumb: 'https://upload.wikimedia.org/wikipedia/en/thumb/d/db/Donnie_Darko_poster.jpg/250px-Donnie_Darko_poster.jpg',
+      full:  'https://upload.wikimedia.org/wikipedia/en/d/db/Donnie_Darko_poster.jpg' },
+    { thumb: 'https://upload.wikimedia.org/wikipedia/en/thumb/1/13/Drive2011Poster.jpg/250px-Drive2011Poster.jpg',
+      full:  'https://upload.wikimedia.org/wikipedia/en/1/13/Drive2011Poster.jpg' },
+    { thumb: 'https://thumb.wikimedia.org/wikipedia/en/thumb/6/63/Prisoners2013Poster.jpg/250px-Prisoners2013Poster.jpg',
+      full:  'https://upload.wikimedia.org/wikipedia/en/6/63/Prisoners2013Poster.jpg' },
+    { thumb: 'https://thumb.wikimedia.org/wikipedia/en/thumb/c/c7/Memento_poster.jpg/250px-Memento_poster.jpg',
+      full:  'https://upload.wikimedia.org/wikipedia/en/c/c7/Memento_poster.jpg' },
+    { thumb: 'https://thumb.wikimedia.org/wikipedia/en/thumb/1/1c/WhenHarryMetSallyPoster.jpg/250px-WhenHarryMetSallyPoster.jpg',
+      full:  'https://upload.wikimedia.org/wikipedia/en/1/1c/WhenHarryMetSallyPoster.jpg' },
+    { thumb: 'https://upload.wikimedia.org/wikipedia/en/thumb/7/78/CrazyStupidLovePoster.jpg/250px-CrazyStupidLovePoster.jpg',
+      full:  'https://upload.wikimedia.org/wikipedia/en/7/78/CrazyStupidLovePoster.jpg' },
+    { thumb: 'https://thumb.wikimedia.org/wikipedia/en/thumb/3/38/NottingHillRobertsGrant.jpg/250px-NottingHillRobertsGrant.jpg',
+      full:  'https://upload.wikimedia.org/wikipedia/en/3/38/NottingHillRobertsGrant.jpg' },
+    { thumb: 'https://upload.wikimedia.org/wikipedia/en/thumb/d/da/Before_Sunrise_poster.jpg/250px-Before_Sunrise_poster.jpg',
+      full:  'https://upload.wikimedia.org/wikipedia/en/d/da/Before_Sunrise_poster.jpg' },
+    { thumb: 'https://upload.wikimedia.org/wikipedia/en/thumb/0/02/The_Proposal.jpg/250px-The_Proposal.jpg',
+      full:  'https://upload.wikimedia.org/wikipedia/en/0/02/The_Proposal.jpg' },
+    { thumb: 'https://upload.wikimedia.org/wikipedia/en/thumb/e/eb/Love_Actually_movie.jpg/250px-Love_Actually_movie.jpg',
+      full:  'https://upload.wikimedia.org/wikipedia/en/e/eb/Love_Actually_movie.jpg' }
+];
+for (var pi = 0; pi < CATALOG.length; pi++) {
+    CATALOG[pi].thumb = POSTERS[pi].thumb;
+    CATALOG[pi].full = POSTERS[pi].full;
+}
+
+var MOOD_LABEL = { funny: 'Funny sitcom', thriller: 'Chilly thriller', romcom: 'Relaxing rom-com' };
+// Question 2 is a follow-up: its wording and options depend on the Q1 answer.
+// Each option's key is a character tag used to match catalogue titles.
+var FOLLOW_UP = {
+    funny: {
+        title: 'Who&rsquo;s causing the chaos?',
+        options: [
+            { k: 'badboy',  label: 'The reckless rebel' },
+            { k: 'student', label: 'Two overexcited students' },
+            { k: 'married', label: 'A bickering married couple' }
+        ]
+    },
+    thriller: {
+        title: 'Who&rsquo;s hiding the secret?',
+        options: [
+            { k: 'badboy',  label: 'A mysterious loner' },
+            { k: 'student', label: 'A curious young sleuth' },
+            { k: 'married', label: 'A spouse with a secret' }
+        ]
+    },
+    romcom: {
+        title: 'How did they meet?',
+        options: [
+            { k: 'badboy',  label: 'A charming bad boy' },
+            { k: 'student', label: 'Classmates on campus' },
+            { k: 'married', label: 'A couple on the verge' }
+        ]
+    }
+};
+
+function heroLabelFor(key) {
+    var opts = FOLLOW_UP[state.mood].options;
+    for (var i = 0; i < opts.length; i++) {
+        if (opts[i].k === key) return opts[i].label;
+    }
+    return key;
+}
+
+function renderQ2() {
+    var fu = FOLLOW_UP[state.mood];
+    $('q2Title').innerHTML = fu.title;
+    var box = $('q2Options');
+    box.innerHTML = '';
+    var cls = ['c1', 'c2', 'c3'];
+    for (var i = 0; i < fu.options.length; i++) {
+        var o = fu.options[i];
+        var b = document.createElement('button');
+        b.className = 'opt ' + cls[i];
+        b.setAttribute('data-focus', '');
+        b.setAttribute('data-action', 'hero:' + o.k);
+        b.setAttribute('data-num', String(i + 1));
+        b.innerHTML = '<span class="num">' + (i + 1) + '</span><span class="tag">Press ' + (i + 1) + '</span>' +
+                      '<span class="label"></span>';
+        b.querySelector('.label').textContent = o.label;
+        box.appendChild(b);
+    }
+}
+
+var SPIN_MS = 3000;     // reel scrolls for exactly 3 seconds, then lands
+var ITEM_H = 130;       // matches .reel-item height
+var WIN_H = 650;        // matches .reel-window height
+var REVOLUTIONS = 8;    // full passes through the mood pool before landing
+
+// ---------------------------------------------------------------------------
+// State + navigation
+// ---------------------------------------------------------------------------
+var state = { screen: 'intro', mood: null, hero: null, heroLabel: '', focus: 0, pick: null };
+var trailerOpen = false;
+var inited = false;
+var lastKeyTs = -1;
+var lastKeyCode = -1;
+
+function $(id) { return document.getElementById(id); }
+
+function focusables() {
+    return stage.querySelectorAll('#s-' + state.screen.replace('s-', '') + ' [data-focus]');
+}
+
+function setFocus(i) {
+    var els = focusables();
+    if (!els.length) return;
+    if (i < 0) i = 0;
+    if (i > els.length - 1) i = els.length - 1;
+    state.focus = i;
+    var all = stage.querySelectorAll('[data-focus].is-focused');
+    for (var a = 0; a < all.length; a++) all[a].classList.remove('is-focused');
+    els[i].classList.add('is-focused');
+}
+
+var PROGRESS = { intro: 'Intro', q1: '01 / 02', q2: '02 / 02', spin: 'Rolling', result: 'Tonight’s pick' };
+
+function show(name) {
+    // name is one of: intro, q1, q2, spin, result
+    var screens = stage.querySelectorAll('.screen');
+    for (var i = 0; i < screens.length; i++) screens[i].classList.remove('is-active');
+    $('s-' + name).classList.add('is-active');
+    state.screen = name;
+    $('progress').textContent = PROGRESS[name];
+    state.focus = 0;
+    setFocus(0);
+}
+
+function goBack() {
+    if (state.screen === 'q2') show('q1');
+    else if (state.screen === 'q1' || state.screen === 'result') show('intro');
+}
+
+function resetAll() {
+    closeTrailer();
+    state.mood = null;
+    state.hero = null;
+    state.heroLabel = '';
+    state.pick = null;
+    show('intro');
+}
+
+// Trailer: YouTube IFrame API, search list = top "<title> <year> official trailer" result.
+// The player is created inside the OK/click handler and told to play on ready,
+// so playback starts on its own once the overlay opens.
+var ytApiReady = false;
+var ytQueue = [];
+var ytPlayer = null;
+
+window.onYouTubeIframeAPIReady = function () {
+    ytApiReady = true;
+    while (ytQueue.length) ytQueue.shift()();
+};
+
+function loadYouTubeApi(cb) {
+    if (ytApiReady) { cb(); return; }
+    ytQueue.push(cb);
+    if (!document.getElementById('ytApiScript')) {
+        var s = document.createElement('script');
+        s.id = 'ytApiScript';
+        s.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(s);
+    }
+}
+
+function openTrailer() {
+    var movie = state.pick;
+    if (!movie || trailerOpen) return;
+    var q = movie.t + ' ' + movie.y + ' official trailer';
+    $('trailerCap').textContent = 'Trailer · ' + movie.t;
+    $('trailer').classList.add('is-open');
+    trailerOpen = true;
+    loadYouTubeApi(function () {
+        if (!trailerOpen) return;              // closed before the API arrived
+        ytPlayer = new YT.Player('trailerPlayer', {
+            width: '100%',
+            height: '100%',
+            playerVars: {
+                autoplay: 1,
+                playsinline: 1,
+                rel: 0,
+                listType: 'search',
+                list: q
+            },
+            events: {
+                onReady: function (e) { e.target.playVideo(); }
+            }
+        });
+    });
+}
+
+function closeTrailer() {
+    if (!trailerOpen) return;
+    $('trailer').classList.remove('is-open');
+    if (ytPlayer && ytPlayer.destroy) ytPlayer.destroy();
+    ytPlayer = null;
+    $('trailerBox').innerHTML = '<div id="trailerPlayer"></div>';   // fresh target for next open
+    trailerOpen = false;
+}
+
+function closeMicrosite() {
+    var S = window.$SAMSUNG;
+    if (S && typeof S.closeMicrosite === 'function') {
+        S.closeMicrosite();
+    } else {
+        resetAll();   // desktop fallback: EXIT returns to the start
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+function doAction(a) {
+    if (!a) return;
+    if (a === 'start') { show('q1'); return; }
+    if (a.indexOf('mood:') === 0) {
+        state.mood = a.slice(5);
+        renderQ2();
+        show('q2');
+        return;
+    }
+    if (a.indexOf('hero:') === 0) {
+        state.hero = a.slice(5);
+        state.heroLabel = heroLabelFor(state.hero);
+        startSpin();
+        return;
+    }
+    if (a === 'trailer') { openTrailer(); return; }
+    if (a === 'closeTrailer') { closeTrailer(); return; }
+    if (a === 'again') { startSpin(); return; }
+    if (a === 'restart') { resetAll(); return; }
+}
+
+function activateFocused() {
+    var els = focusables();
+    if (!els.length) return;
+    doAction(els[state.focus].getAttribute('data-action'));
+}
+
+// ---------------------------------------------------------------------------
+// Lottery reel
+// ---------------------------------------------------------------------------
+var spinStart = 0;
+var spinSteps = 0;
+var spinItems = [];
+var spinPick = null;
+var litIdx = -1;
+
+function startSpin() {
+    var pool = [];
+    var cands = [];
+    var i;
+    for (i = 0; i < CATALOG.length; i++) {
+        if (CATALOG[i].mood === state.mood) pool.push(CATALOG[i]);
+    }
+    for (i = 0; i < pool.length; i++) {
+        if (pool[i].hero === state.hero) cands.push(pool[i]);
+    }
+    if (!cands.length) cands = pool;
+
+    spinPick = cands[Math.floor(Math.random() * cands.length)];
+    var pickIdx = pool.indexOf(spinPick);
+
+    // Landing index: steps % pool.length === pickIdx, so item[steps] is the pick.
+    spinSteps = pool.length * REVOLUTIONS + pickIdx;
+
+    var track = $('reelTrack');
+    track.innerHTML = '';
+    track.style.transform = 'translate3d(0,' + ((WIN_H / 2 - ITEM_H / 2)) + 'px,0)';
+    track.style.filter = 'none';
+    spinItems = [];
+    for (i = 0; i <= spinSteps + 3; i++) {
+        var movie = pool[i % pool.length];
+        var d = document.createElement('div');
+        d.className = 'reel-item';
+        var img = document.createElement('img');
+        img.className = 'reel-poster';
+        img.src = movie.thumb;
+        img.alt = '';
+        var label = document.createElement('span');
+        label.className = 'reel-title';
+        label.textContent = movie.t;
+        d.appendChild(img);
+        d.appendChild(label);
+        track.appendChild(d);
+        spinItems.push(d);
+    }
+    litIdx = -1;
+
+    show('spin');
+    spinStart = Date.now();
+    requestAnimationFrame(spinFrame);
+}
+
+function spinFrame() {
+    var elapsed = Date.now() - spinStart;
+    var t = Math.min(elapsed / SPIN_MS, 1);
+    var eased = 1 - Math.pow(1 - t, 3);            // easeOutCubic: fast start, lands at t = 1
+    var pos = spinSteps * eased;
+
+    var track = $('reelTrack');
+    var y = (WIN_H / 2 - ITEM_H / 2) - pos * ITEM_H;
+    track.style.transform = 'translate3d(0,' + y.toFixed(2) + 'px,0)';
+
+    // Motion blur that resolves as the reel slows
+    var blur = (1 - t) * 4;
+    track.style.filter = blur > 0.05 ? 'blur(' + blur.toFixed(2) + 'px)' : 'none';
+
+    var idx = Math.round(pos);
+    if (idx !== litIdx) {
+        if (spinItems[litIdx]) spinItems[litIdx].classList.remove('is-center');
+        if (spinItems[idx]) spinItems[idx].classList.add('is-center');
+        litIdx = idx;
+    }
+
+    if (t < 1) {
+        requestAnimationFrame(spinFrame);
+    } else {
+        finishSpin();
+    }
+}
+
+function finishSpin() {
+    var movie = spinPick;
+    state.pick = movie;
+    $('resTitle').textContent = movie.t;
+    $('resMeta').textContent = movie.y + '  ·  ' + movie.g;
+    $('resBlurb').textContent = movie.b;
+    $('resPoster').src = movie.full;
+    $('resPoster').alt = movie.t + ' poster';
+    var chips = $('resChips');
+    chips.innerHTML = '';
+    var c1 = document.createElement('span');
+    c1.className = 'chip';
+    c1.textContent = MOOD_LABEL[state.mood];
+    var c2 = document.createElement('span');
+    c2.className = 'chip';
+    c2.textContent = state.heroLabel;
+    chips.appendChild(c1);
+    chips.appendChild(c2);
+    show('result');
+}
+
+// ---------------------------------------------------------------------------
+// Input: remote keys (Samsung contract + desktop fallback) and mouse
+// ---------------------------------------------------------------------------
+function onKeyDown(e) {
+    var code = e.keyCode;
+    // Samsung may deliver the same press to both the contract and the document listener.
+    if (e.timeStamp === lastKeyTs && code === lastKeyCode) return;
+    lastKeyTs = e.timeStamp;
+    lastKeyCode = code;
+    if (e.preventDefault) e.preventDefault();
+
+    if (trailerOpen) {                            // overlay owns input while open
+        if (matches(code, 'RETURN') || matches(code, 'ENTER') || matches(code, 'EXIT')) closeTrailer();
+        return;
+    }
+    if (matches(code, 'EXIT')) { closeMicrosite(); return; }
+    if (state.screen === 'spin') return;          // inputs swallowed while the reel rolls
+    if (matches(code, 'RETURN')) { goBack(); return; }
+    if (matches(code, 'LEFT') || matches(code, 'UP')) { setFocus(state.focus - 1); return; }
+    if (matches(code, 'RIGHT') || matches(code, 'DOWN')) { setFocus(state.focus + 1); return; }
+    if (matches(code, 'ENTER')) { activateFocused(); return; }
+
+    var num = matches(code, 'NUM1') ? 1 : matches(code, 'NUM2') ? 2 : matches(code, 'NUM3') ? 3 : 0;
+    if (num) {
+        var els = focusables();
+        for (var i = 0; i < els.length; i++) {
+            if (els[i].getAttribute('data-num') === String(num)) {
+                setFocus(i);
+                activateFocused();
+                return;
+            }
+        }
+    }
+}
+
+function onClick(e) {
+    var el = e.target;
+    while (el && el !== stage) {
+        if (el.getAttribute && el.getAttribute('data-action')) {
+            doAction(el.getAttribute('data-action'));
+            return;
+        }
+        el = el.parentNode;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Samsung integration contract + desktop fallback
+// ---------------------------------------------------------------------------
+window.$SAMSUNG = window.$SAMSUNG || {};
+window.$SAMSUNG.onLoad = init;
+window.$SAMSUNG.onKeyDown = onKeyDown;
+
+function init() {
+    if (inited) return;
+    inited = true;
+    scaleStage();
+    window.addEventListener('resize', scaleStage);
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('click', onClick);
+    show('intro');
+}
+
+window.addEventListener('load', init);
+</script>
+</body>
+</html>

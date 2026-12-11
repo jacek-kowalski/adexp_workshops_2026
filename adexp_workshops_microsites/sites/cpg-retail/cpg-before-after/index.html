@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Before After Microsite</title>
+<!--
+  Samsung TV Microsite - single "See the difference" before/after experience
+  Target: Tizen 10 (Chromium M130), 1920x1080 stage scaled to the panel.
+  Reference brand: Finish (finishdishwashing.com), scenario "Burnt-on food".
+
+  Re-skin by editing CONFIG in the main script block and ./assets.
+
+  Remote
+    LEFT/RIGHT  move the before/after slider
+    OK          replay the small wobble hint
+    RETURN/EXIT close the microsite
+
+  Assets load from ./assets (run fetch-assets.ps1) and fall back to the
+  remote URL if the local file is missing.
+
+  URL params: adid (CAMPAIGN-FLIGHT-CREATIVE) -> scan relay; isTizen,
+  deviceCountry, deviceModel, deviceFirmware, msLibraryId -> passed through
+  onto the QR target URL.
+-->
+<style>
+  :root {
+    --brand: #0b2d8f;
+    --brand-deep: #061a5c;
+    --brand-night: #030f3a;
+    --gold: #e2b54b;
+    --ink: #0b1640;
+    --muted: #5b6585;
+  }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #000;
+    font-family: "Helvetica Neue", Arial, sans-serif; color: #fff;
+  }
+  #stage {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+    transform-origin: 0 0; overflow: hidden;
+    background: radial-gradient(ellipse at 70% 35%, var(--brand) 0%, var(--brand-deep) 45%, var(--brand-night) 100%);
+  }
+  img.asset { display: block; width: 100%; height: 100%; object-fit: contain; }
+  img.asset.cover { object-fit: cover; }
+
+  .logo { position: absolute; left: 96px; top: 56px; height: 60px; }
+  .logo .logo-img { height: 100%; width: auto; }
+  .logo .wordmark { font-size: 46px; font-weight: 900; font-style: italic; letter-spacing: -1px; line-height: 60px; }
+  .hint {
+    position: absolute; right: 96px; top: 64px; padding: 10px 22px; border-radius: 30px;
+    background: rgba(255,255,255,0.1);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    font-size: 20px; white-space: nowrap;
+  }
+  .hint b { color: var(--gold); }
+
+  .title { position: absolute; left: 96px; top: 160px; width: 1060px; }
+  .eyebrow { margin: 0; font-size: 22px; letter-spacing: 4px; text-transform: uppercase; color: var(--gold); font-weight: bold; }
+  .h2 { margin: 10px 0 0; font-size: 64px; line-height: 1.05; font-weight: 900; letter-spacing: -1px; }
+  .lead { margin: 12px 0 0; font-size: 28px; line-height: 1.4; color: rgba(255,255,255,0.88); }
+
+  /* before / after */
+  .ba { position: absolute; left: 96px; top: 360px; width: 1060px; height: 640px; border-radius: 18px; overflow: hidden; background: #dfe4f0; }
+  .ba-layer { position: absolute; left: 0; top: 0; height: 640px; overflow: hidden; }
+  .ba-layer.after { width: 1060px; }
+  .ba-layer.before { width: 50%; -webkit-transition: width 0.45s ease; transition: width 0.45s ease; }
+  .ba-layer .asset { width: 1060px; height: 640px; }
+  .ba-handle {
+    position: absolute; top: 0; bottom: 0; left: 50%; width: 6px; margin-left: -3px; background: #fff;
+    box-shadow: 0 0 12px rgba(0,0,0,0.35);
+    -webkit-transition: left 0.45s ease; transition: left 0.45s ease;
+  }
+  .ba-knob {
+    position: absolute; left: 50%; top: 50%; width: 88px; height: 88px; margin: -44px 0 0 -44px;
+    border-radius: 50%; background: #fff; color: var(--brand); text-align: center;
+    font-size: 36px; line-height: 88px; font-weight: bold; box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+  }
+  .ba-tag {
+    position: absolute; top: 24px; padding: 8px 18px; border-radius: 6px;
+    font-size: 22px; font-weight: 900; letter-spacing: 3px; background: rgba(3,15,58,0.8);
+  }
+  .ba-tag.l { left: 24px; } .ba-tag.r { right: 24px; background: var(--gold); color: var(--ink); }
+
+  /* product + buy card */
+  .side-card {
+    position: absolute; left: 1220px; top: 160px; width: 604px; height: 840px;
+    background: #fff; color: var(--ink); border-radius: 18px; box-sizing: border-box; padding: 36px 40px;
+  }
+  .side-img { height: 220px; background: #f3f5fb; border-radius: 12px; overflow: hidden; }
+  .side-cat { margin-top: 22px; font-size: 20px; font-weight: bold; letter-spacing: 3px; text-transform: uppercase; color: var(--brand); }
+  .side-name { margin-top: 6px; font-size: 40px; font-weight: 900; line-height: 1.1; }
+  .side-claim { margin-top: 10px; font-size: 22px; line-height: 1.4; color: var(--muted); }
+  .chips { margin-top: 16px; }
+  .chip {
+    display: inline-block; margin: 0 10px 10px 0; padding: 6px 14px; border-radius: 20px;
+    background: #f3f5fb; border: 1px solid #d7dcec; font-size: 17px; font-weight: bold; color: var(--ink);
+  }
+  .side-buy { position: absolute; left: 40px; right: 40px; bottom: 32px; height: 236px; border-top: 1px solid #e2e6f0; }
+  .qr { position: absolute; left: 0; top: 24px; width: 210px; height: 210px; background: #fff; }
+  .qr canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .side-buy .txt { position: absolute; left: 236px; right: 0; top: 64px; }
+  .qr-title { font-size: 32px; font-weight: bold; line-height: 1.15; }
+  .qr-sub { font-size: 20px; margin-top: 10px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="logo" id="logo"></div>
+  <div class="hint"><b>&#9664; &#9654;</b> Compare &nbsp;&middot;&nbsp; <b>OK</b> Hint &nbsp;&middot;&nbsp; <b>RETURN</b> Exit</div>
+
+  <div class="title">
+    <p class="eyebrow" id="eyebrow"></p>
+    <h2 class="h2" id="title"></h2>
+    <p class="lead" id="lead"></p>
+  </div>
+
+  <div class="ba">
+    <div class="ba-layer after" id="baAfter"></div>
+    <div class="ba-layer before" id="baBefore"></div>
+    <div class="ba-tag l">BEFORE</div><div class="ba-tag r">AFTER</div>
+    <div class="ba-handle" id="baHandle"><div class="ba-knob">&#8249;&#8250;</div></div>
+  </div>
+
+  <div class="side-card">
+    <div class="side-img" id="prodImg"></div>
+    <div class="side-cat" id="prodCat"></div>
+    <div class="side-name" id="prodName"></div>
+    <div class="side-claim" id="prodClaim"></div>
+    <div class="chips" id="chips"></div>
+    <div class="side-buy">
+      <div class="qr" id="qr"></div>
+      <div class="txt"><div class="qr-title" id="qrTitle"></div><div class="qr-sub" id="qrSub"></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+var STAGE_W = 1920, STAGE_H = 1080;
+var stage = document.getElementById('stage');
+function scaleStage() {
+    var scale = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
+    stage.style.transform = 'scale(' + scale + ')';
+    stage.style.left = ((window.innerWidth - STAGE_W * scale) / 2) + 'px';
+    stage.style.top = ((window.innerHeight - STAGE_H * scale) / 2) + 'px';
+}
+scaleStage();
+window.addEventListener('resize', scaleStage);
+</script>
+
+<script>
+/* qrcode-generator v1.4.4 (lite) | MIT License | https://github.com/kazuhikoarase/qrcode-generator */
+var qrcode=function(){var r=function(r,t){var n=r,e=f[t],o=null,u=0,a=null,i=[],v={},k=function(r,t){o=function(r){for(var t=new Array(r),n=0;n<r;n+=1){t[n]=new Array(r);for(var e=0;e<r;e+=1)t[n][e]=null}return t}(u=4*n+17),p(0,0),p(u-7,0),p(0,u-7),d(),L(),y(r,t),n>=7&&B(r),null==a&&(a=A(n,e,i)),w(a,t)},p=function(r,t){for(var n=-1;n<=7;n+=1)if(!(r+n<=-1||u<=r+n))for(var e=-1;e<=7;e+=1)t+e<=-1||u<=t+e||(o[r+n][t+e]=0<=n&&n<=6&&(0==e||6==e)||0<=e&&e<=6&&(0==n||6==n)||2<=n&&n<=4&&2<=e&&e<=4)},L=function(){for(var r=8;r<u-8;r+=1)null==o[r][6]&&(o[r][6]=r%2==0);for(var t=8;t<u-8;t+=1)null==o[6][t]&&(o[6][t]=t%2==0)},d=function(){for(var r=g.getPatternPosition(n),t=0;t<r.length;t+=1)for(var e=0;e<r.length;e+=1){var u=r[t],a=r[e];if(null==o[u][a])for(var f=-2;f<=2;f+=1)for(var i=-2;i<=2;i+=1)o[u+f][a+i]=-2==f||2==f||-2==i||2==i||0==f&&0==i}},B=function(r){for(var t=g.getBCHTypeNumber(n),e=0;e<18;e+=1){var a=!r&&1==(t>>e&1);o[Math.floor(e/3)][e%3+u-8-3]=a}for(e=0;e<18;e+=1){a=!r&&1==(t>>e&1);o[e%3+u-8-3][Math.floor(e/3)]=a}},y=function(r,t){for(var n=e<<3|t,a=g.getBCHTypeInfo(n),f=0;f<15;f+=1){var i=!r&&1==(a>>f&1);f<6?o[f][8]=i:f<8?o[f+1][8]=i:o[u-15+f][8]=i}for(f=0;f<15;f+=1){i=!r&&1==(a>>f&1);f<8?o[8][u-f-1]=i:f<9?o[8][15-f-1+1]=i:o[8][15-f-1]=i}o[u-8][8]=!r},w=function(r,t){for(var n=-1,e=u-1,a=7,f=0,i=g.getMaskFunction(t),c=u-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var h=0;h<2;h+=1)if(null==o[e][c-h]){var l=!1;f<r.length&&(l=1==(r[f]>>>a&1)),i(e,c-h)&&(l=!l),o[e][c-h]=l,-1==(a-=1)&&(f+=1,a=7)}if((e+=n)<0||u<=e){e-=n,n=-n;break}}},A=function(r,t,n){for(var e=h.getRSBlocks(r,t),o=l(),u=0;u<n.length;u+=1){var a=n[u];o.put(a.getMode(),4),o.put(a.getLength(),g.getLengthInBits(a.getMode(),r)),a.write(o)}var f=0;for(u=0;u<e.length;u+=1)f+=e[u].dataCount;if(o.getLengthInBits()>8*f)throw"code length overflow. ("+o.getLengthInBits()+">"+8*f+")";for(o.getLengthInBits()+4<=8*f&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*f||(o.put(236,8),o.getLengthInBits()>=8*f));)o.put(17,8);return function(r,t){for(var n=0,e=0,o=0,u=new Array(t.length),a=new Array(t.length),f=0;f<t.length;f+=1){var i=t[f].dataCount,h=t[f].totalCount-i;e=Math.max(e,i),o=Math.max(o,h),u[f]=new Array(i);for(var l=0;l<u[f].length;l+=1)u[f][l]=255&r.getBuffer()[l+n];n+=i;var s=g.getErrorCorrectPolynomial(h),v=c(u[f],s.getLength()-1).mod(s);for(a[f]=new Array(s.getLength()-1),l=0;l<a[f].length;l+=1){var k=l+v.getLength()-a[f].length;a[f][l]=k>=0?v.getAt(k):0}}var p=0;for(l=0;l<t.length;l+=1)p+=t[l].totalCount;var L=new Array(p),d=0;for(l=0;l<e;l+=1)for(f=0;f<t.length;f+=1)l<u[f].length&&(L[d]=u[f][l],d+=1);for(l=0;l<o;l+=1)for(f=0;f<t.length;f+=1)l<a[f].length&&(L[d]=a[f][l],d+=1);return L}(o,e)};return v.addData=function(r){i.push(s(r)),a=null},v.isDark=function(r,t){if(r<0||u<=r||t<0||u<=t)throw r+","+t;return o[r][t]},v.getModuleCount=function(){return u},v.make=function(){if(n<1){for(var r=1;r<40;r++){for(var t=h.getRSBlocks(r,e),o=l(),u=0;u<i.length;u++){var a=i[u];o.put(a.getMode(),4),o.put(a.getLength(),g.getLengthInBits(a.getMode(),r)),a.write(o)}var f=0;for(u=0;u<t.length;u++)f+=t[u].dataCount;if(o.getLengthInBits()<=8*f)break}n=r}k(!1,function(){for(var r=0,t=0,n=0;n<8;n+=1){k(!0,n);var e=g.getLostPoint(v);(0==n||r>e)&&(r=e,t=n)}return t}())},v};r.stringToBytes=(r.stringToBytesFuncs={default:function(r){for(var t=[],n=0;n<r.length;n+=1)t.push(255&r.charCodeAt(n));return t}}).default;var t,n,e,o,u,a=4,f={L:1,M:0,Q:3,H:2},g=(t=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],n=1335,e=7973,u=function(r){for(var t=0;0!=r;)t+=1,r>>>=1;return t},(o={}).getBCHTypeInfo=function(r){for(var t=r<<10;u(t)-u(n)>=0;)t^=n<<u(t)-u(n);return 21522^(r<<10|t)},o.getBCHTypeNumber=function(r){for(var t=r<<12;u(t)-u(e)>=0;)t^=e<<u(t)-u(e);return r<<12|t},o.getPatternPosition=function(r){return t[r-1]},o.getMaskFunction=function(r){switch(r){case 0:return function(r,t){return(r+t)%2==0};case 1:return function(r,t){return r%2==0};case 2:return function(r,t){return t%3==0};case 3:return function(r,t){return(r+t)%3==0};case 4:return function(r,t){return(Math.floor(r/2)+Math.floor(t/3))%2==0};case 5:return function(r,t){return r*t%2+r*t%3==0};case 6:return function(r,t){return(r*t%2+r*t%3)%2==0};case 7:return function(r,t){return(r*t%3+(r+t)%2)%2==0};default:throw"bad maskPattern:"+r}},o.getErrorCorrectPolynomial=function(r){for(var t=c([1],0),n=0;n<r;n+=1)t=t.multiply(c([1,i.gexp(n)],0));return t},o.getLengthInBits=function(r,t){if(1<=t&&t<10)return 8;if(t<27)return 16;if(t<41)return 16;throw"type:"+t},o.getLostPoint=function(r){for(var t=r.getModuleCount(),n=0,e=0;e<t;e+=1)for(var o=0;o<t;o+=1){for(var u=0,a=r.isDark(e,o),f=-1;f<=1;f+=1)if(!(e+f<0||t<=e+f))for(var g=-1;g<=1;g+=1)o+g<0||t<=o+g||0==f&&0==g||a==r.isDark(e+f,o+g)&&(u+=1);u>5&&(n+=3+u-5)}for(e=0;e<t-1;e+=1)for(o=0;o<t-1;o+=1){var i=0;r.isDark(e,o)&&(i+=1),r.isDark(e+1,o)&&(i+=1),r.isDark(e,o+1)&&(i+=1),r.isDark(e+1,o+1)&&(i+=1),0!=i&&4!=i||(n+=3)}for(e=0;e<t;e+=1)for(o=0;o<t-6;o+=1)r.isDark(e,o)&&!r.isDark(e,o+1)&&r.isDark(e,o+2)&&r.isDark(e,o+3)&&r.isDark(e,o+4)&&!r.isDark(e,o+5)&&r.isDark(e,o+6)&&(n+=40);for(o=0;o<t;o+=1)for(e=0;e<t-6;e+=1)r.isDark(e,o)&&!r.isDark(e+1,o)&&r.isDark(e+2,o)&&r.isDark(e+3,o)&&r.isDark(e+4,o)&&!r.isDark(e+5,o)&&r.isDark(e+6,o)&&(n+=40);var c=0;for(o=0;o<t;o+=1)for(e=0;e<t;e+=1)r.isDark(e,o)&&(c+=1);return n+=Math.abs(100*c/t/t-50)/5*10},o),i=function(){for(var r=new Array(256),t=new Array(256),n=0;n<8;n+=1)r[n]=1<<n;for(n=8;n<256;n+=1)r[n]=r[n-4]^r[n-5]^r[n-6]^r[n-8];for(n=0;n<255;n+=1)t[r[n]]=n;var e={glog:function(r){if(r<1)throw"glog("+r+")";return t[r]},gexp:function(t){for(;t<0;)t+=255;for(;t>=256;)t-=255;return r[t]}};return e}();function c(r,t){if(void 0===r.length)throw r.length+"/"+t;var n=function(){for(var n=0;n<r.length&&0==r[n];)n+=1;for(var e=new Array(r.length-n+t),o=0;o<r.length-n;o+=1)e[o]=r[o+n];return e}(),e={getAt:function(r){return n[r]},getLength:function(){return n.length},multiply:function(r){for(var t=new Array(e.getLength()+r.getLength()-1),n=0;n<e.getLength();n+=1)for(var o=0;o<r.getLength();o+=1)t[n+o]^=i.gexp(i.glog(e.getAt(n))+i.glog(r.getAt(o)));return c(t,0)},mod:function(r){if(e.getLength()-r.getLength()<0)return e;for(var t=i.glog(e.getAt(0))-i.glog(r.getAt(0)),n=new Array(e.getLength()),o=0;o<e.getLength();o+=1)n[o]=e.getAt(o);for(o=0;o<r.getLength();o+=1)n[o]^=i.gexp(i.glog(r.getAt(o))+t);return c(n,0).mod(r)}};return e}var h=function(){var r=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],t=function(r,t){return{totalCount:r,dataCount:t}},n={getRSBlocks:function(n,e){var o=function(t,n){switch(n){case 1:return r[4*(t-1)+0];case 0:return r[4*(t-1)+1];case 3:return r[4*(t-1)+2];case 2:return r[4*(t-1)+3]}}(n,e);if(void 0===o)throw"bad rs block @ typeNumber:"+n+"/errorCorrectionLevel:"+e;for(var u=o.length/3,a=[],f=0;f<u;f+=1)for(var g=o[3*f+0],i=o[3*f+1],c=o[3*f+2],h=0;h<g;h+=1)a.push(t(i,c));return a}};return n}(),l=function(){var r=[],t=0,n={getBuffer:function(){return r},getAt:function(t){return 1==(r[Math.floor(t/8)]>>>7-t%8&1)},put:function(r,t){for(var e=0;e<t;e+=1)n.putBit(1==(r>>>t-e-1&1))},getLengthInBits:function(){return t},putBit:function(n){var e=Math.floor(t/8);r.length<=e&&r.push(0),n&&(r[e]|=128>>>t%8),t+=1}};return n},s=function(t){var n=a,e=r.stringToBytes(t),o={getMode:function(){return n},getLength:function(){return e.length},write:function(r){for(var t=0;t<e.length;t+=1)r.put(e[t],8)}};return o};return r}();qrcode.stringToBytesFuncs["UTF-8"]=function(r){for(var t=[],n=0;n<r.length;n++){var e=r.charCodeAt(n);e<128?t.push(e):e<2048?t.push(192|e>>6,128|63&e):e<55296||e>=57344?t.push(224|e>>12,128|e>>6&63,128|63&e):(n++,e=65536+((1023&e)<<10|1023&r.charCodeAt(n)),t.push(240|e>>18,128|e>>12&63,128|e>>6&63,128|63&e))}return t};
+</script>
+
+<script>
+/* =====================================================================
+ * CONFIG - edit this block (and ./assets) to re-skin for another brand.
+ * ===================================================================== */
+var REMOTE = 'https://eu-images.contentstack.com/v3/assets/bltf66eb2ba30842434/';
+var CONFIG = {
+    brandName: 'Finish',
+    theme: { brand: '#0b2d8f', brandDeep: '#061a5c', brandNight: '#030f3a', gold: '#e2b54b' },
+    assets: {
+        logo:    ['assets/logo.webp',         REMOTE + 'blt76dfe2145073c8fb/6a2707da4a531c782cd03554/main-logo.webp'],
+        product: ['assets/clean-product.jpg', REMOTE + 'bltda2f074f131ecf82/6a0e03d37e01083e544b0c9f/RKUS26-0509-FINISH_DTS-Amazon-Brand-Store-Quantum_Banners_2_664x728_V03.jpg'],
+        before:  ['assets/clean-before.jpg',  REMOTE + 'blte2cf42d1a69d5844/6a0e04236111612844c51f9b/RKUS26-0509-FINISH_DTS-Amazon-Brand-Store-Quantum_Banners_4_664x728_V03.jpg'],
+        after:   ['assets/clean-after.jpg',   REMOTE + 'blt187943559253a5d2/6a0e046e0fe332b8387b81f5/RKUS26-0509-FINISH_DTS-Amazon-Brand-Store-Quantum_Banners_3_664x728_V03.jpg']
+    },
+    eyebrow: 'Burnt-on food',
+    title: 'See the difference',
+    lead: 'Slide to compare. One cycle, no pre-rinse.',
+    product: {
+        category: 'Detergent',
+        name: 'Finish&reg; Ultimate Quantum',
+        claim: 'Tackles burnt-on stains even without pre-rinsing.',
+        chips: ['#1 Dishwasher Recommended', '96% would recommend Finish'],
+        url: 'https://www.finishdishwashing.com/products/detergents/'
+    },
+    qrTitle: 'Scan to buy',
+    demo: [4, -4, 2, 0],        // gentle wobble: offsets (in %) around the current position
+    demoStep: 380               // ms between wobble positions
+};
+
+(function () {
+    'use strict';
+    window.$SAMSUNG = window.$SAMSUNG || {};
+
+    var KeyCodes = {
+        ENTER:  [13, 29443],
+        RETURN: [10009, 88],   // 88 = X key, desktop testing
+        EXIT:   [10182, 45],
+        LEFT:   [37],
+        RIGHT:  [39],
+        UP:     [38, 29460],
+        DOWN:   [40, 29461]
+    };
+    var isTizen = /tizen/i.test(navigator.userAgent);
+    var slider = 50;
+
+    function $(id) { return document.getElementById(id); }
+    function has(list, code) { return list.indexOf(code) >= 0; }
+
+    /* ---------- Images: local file -> remote fallback -> hidden ---------- */
+    window.__imgErr = function (el) {
+        var remote = el.getAttribute('data-remote');
+        if (remote && el.src.indexOf(remote) < 0) { el.src = remote; }
+        else { el.onerror = null; el.style.display = 'none'; }
+    };
+    function img(key, cover) {
+        var a = CONFIG.assets[key];
+        return '<img class="asset' + (cover ? ' cover' : '') + '" alt="" src="' + a[0] +
+               '" data-remote="' + a[1] + '" onerror="__imgErr(this)">';
+    }
+    function stripTags(s) { return s.replace(/&reg;/g, '®').replace(/<[^>]+>/g, ''); }
+    function host(u) { var m = /^https?:\/\/([^\/]+)/.exec(u); return m ? m[1].replace(/^www\./, '') : u; }
+
+    /* ---------- QR (tracking relay contract, as examples/gta_6) ---------- */
+    function getParam(name) {
+        var m = new RegExp('[?&]' + name + '=([^&#]*)').exec(window.location.search);
+        return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : null;
+    }
+    function withPassthrough(rawUrl) {
+        var keys = ['adid', 'isTizen', 'deviceCountry', 'deviceModel', 'deviceFirmware', 'msLibraryId'], extra = [];
+        for (var i = 0; i < keys.length; i++) {
+            var v = getParam(keys[i]);
+            if (v !== null) extra.push(keys[i] + '=' + encodeURIComponent(v));
+        }
+        if (!extra.length) return rawUrl;
+        var h = rawUrl.indexOf('#'), hash = h >= 0 ? rawUrl.slice(h) : '', base = h >= 0 ? rawUrl.slice(0, h) : rawUrl;
+        return base + (base.indexOf('?') >= 0 ? '&' : '?') + extra.join('&') + hash;
+    }
+    function trackedUrl(rawUrl) {
+        var parts = (getParam('adid') || '').split('-');
+        return 'https://rtb.adgrx.com/scans?flight_id=' + (parts[1] || '0') +
+            '&creative_id=' + (parts[2] || '0') + '&target_url=' + encodeURIComponent(withPassthrough(rawUrl));
+    }
+    function renderQr(container, rawUrl) {
+        try {
+            var q = qrcode(0, 'L');
+            q.addData(trackedUrl(rawUrl));
+            q.make();
+            var m = q.getModuleCount(), s = 8, quiet = 2;
+            var c = document.createElement('canvas');
+            c.width = c.height = (m + quiet * 2) * s;
+            var ctx = c.getContext('2d');
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+            ctx.fillStyle = '#0b1640';
+            for (var y = 0; y < m; y++) for (var x = 0; x < m; x++) {
+                if (q.isDark(y, x)) ctx.fillRect((x + quiet) * s, (y + quiet) * s, s, s);
+            }
+            container.innerHTML = '';
+            container.appendChild(c);
+        } catch (e) { /* QR lib missing */ }
+    }
+
+    /* ---------- Slider ---------- */
+    function setSlider(v) {
+        slider = Math.max(0, Math.min(100, v));
+        $('baBefore').style.width = slider + '%';
+        $('baHandle').style.left = slider + '%';
+    }
+    var demoTimers = [];
+    function demoSweep() {
+        for (var i = 0; i < demoTimers.length; i++) clearTimeout(demoTimers[i]);
+        demoTimers = [];
+        var base = slider;
+        for (var j = 0; j < CONFIG.demo.length; j++) {
+            (function (v, t) { demoTimers.push(setTimeout(function () { setSlider(v); }, t)); })(base + CONFIG.demo[j], 600 + j * CONFIG.demoStep);
+        }
+    }
+
+    /* ---------- Build ---------- */
+    function build() {
+        var a = CONFIG.assets.logo;
+        $('logo').innerHTML = '<span class="wordmark">' + CONFIG.brandName + '</span>' +
+            '<img class="logo-img" alt="" src="' + a[0] + '" data-remote="' + a[1] + '" style="display:none"' +
+            ' onload="this.style.display=\'block\';this.previousSibling.style.display=\'none\'" onerror="__imgErr(this)">';
+        $('eyebrow').innerHTML = CONFIG.eyebrow;
+        $('title').innerHTML = CONFIG.title;
+        $('lead').innerHTML = CONFIG.lead;
+        $('baAfter').innerHTML = img('after', true);
+        $('baBefore').innerHTML = img('before', true);
+
+        var p = CONFIG.product;
+        $('prodImg').innerHTML = img('product');
+        $('prodCat').innerHTML = p.category;
+        $('prodName').innerHTML = p.name;
+        $('prodClaim').innerHTML = p.claim;
+        var chips = '';
+        for (var i = 0; i < p.chips.length; i++) chips += '<span class="chip">' + p.chips[i] + '</span>';
+        $('chips').innerHTML = chips;
+        $('qrTitle').innerHTML = CONFIG.qrTitle;
+        $('qrSub').innerHTML = stripTags(p.name) + ' on ' + host(p.url);
+        renderQr($('qr'), p.url);
+    }
+
+    function closeMicrosite(route) {
+        if (isTizen) setTimeout(function () { window.parent.postMessage('{"close":""}', '*'); }, 300);
+    }
+
+    var lastCode = null, lastTime = 0;
+    function onKeyDown(e) {
+        var code = e.keyCode, now = new Date().getTime();
+        if (code === lastCode && now - lastTime < 60) return;   // same press via both listeners
+        lastCode = code; lastTime = now;
+
+        if (has(KeyCodes.EXIT, code)) { closeMicrosite('remoteExitButton'); return; }
+        if (has(KeyCodes.RETURN, code)) { closeMicrosite('remoteReturnButton'); return; }
+        if (has(KeyCodes.LEFT, code)) setSlider(slider - 10);
+        else if (has(KeyCodes.RIGHT, code)) setSlider(slider + 10);
+        else if (has(KeyCodes.ENTER, code)) demoSweep();
+    }
+
+    var started = false;
+    function onLoad() {
+        if (started) return;
+        started = true;
+        var r = document.documentElement.style, t = CONFIG.theme;
+        r.setProperty('--brand', t.brand); r.setProperty('--brand-deep', t.brandDeep);
+        r.setProperty('--brand-night', t.brandNight); r.setProperty('--gold', t.gold);
+        build();
+        setSlider(50);
+        demoSweep();
+        if (isTizen) setTimeout(function () { window.parent.postMessage('{"registerKey":"Return"}', '*'); }, 2000);
+    }
+
+    window.$SAMSUNG.onLoad = onLoad;
+    window.$SAMSUNG.onKeyDown = onKeyDown;
+    window.$SAMSUNG.closeMicrosite = closeMicrosite;
+    document.addEventListener('keydown', onKeyDown);
+
+    if (document.readyState === 'complete' || document.readyState === 'interactive') onLoad();
+    else document.addEventListener('DOMContentLoaded', onLoad);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1777 @@
+<!DOCTYPE html>
+<!-- Deductible or Not? — a TurboTax game-show microsite. Built by the kit; edit src/. -->
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
+<meta http-equiv="expires" content="0"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deductible or not? | TurboTax</title>
+<style>.microsite{visibility:hidden}.microsite.ready{visibility:visible}</style>
+<style>/*
+ * TV platform frame, from the Kalshi TV microsite (main: css/kalshi.css), which
+ * mirrors the production v1 microsite template. Only the platform rules are kept:
+ * the 1920x1080 scaled canvas, the House_OnKey focus sink and the exit button.
+ * Kalshi's own fonts, colors and market layout are left out.
+ * Avoids flex `gap` (unsupported on older Tizen Chromium); uses -webkit- fallbacks.
+ */
+
+html, body {
+  margin: 0; width: 100%; height: 100%;
+  overflow: hidden;
+}
+
+#House_OnKey { position: absolute; left: -9999px; }
+
+.microsite {
+  position: absolute; top: 0; left: 0;
+  width: 1920px; height: 1080px;
+  -webkit-transform-origin: top left; transform-origin: top left;
+  overflow: hidden;
+  z-index: 1;
+}
+
+/* Fade in once scaled and populated (visibility itself is set inline in the <head>). */
+.microsite { opacity: 0; -webkit-transition: opacity 0.35s ease-out; transition: opacity 0.35s ease-out; }
+.microsite.ready { opacity: 1; }
+
+/* ---------- Exit button (identical spec to production) ---------- */
+#exitButton {
+  position: absolute; top: 32px; right: 32px;
+  width: 56px; height: 56px;
+  background-color: rgba(60,60,60,0.7);
+  border-radius: 50%;
+  display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center;
+  z-index: 100; cursor: pointer;
+  box-sizing: border-box;
+}
+#exitButton svg { display: block; width: 28px; height: 25px; pointer-events: none; }
+#exitButton.selected {
+  background-color: rgba(100,100,100,0.9);
+  border: 3px solid #fff;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  -webkit-transform: scale(1.1); transform: scale(1.1);
+}
+</style>
+<style>/* Deductible or Not? — TurboTax. Chromium 56 safe: no grid, no gap, no filters.
+   Only transform/opacity animate. Every keyframe has a -webkit- twin. */
+
+.microsite {
+  background: #ffffff;
+  color: #21262A;
+  font-family: "Avenir Next", "Avenir", "Helvetica Neue", "Segoe UI", Helvetica, Arial, sans-serif;
+}
+.microsite p { margin: 0; }
+
+/* ---------- Stage ---------- */
+.stage-bg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; }
+.beam { position: absolute; top: -60px; -webkit-transform-origin: 350px 0; transform-origin: 350px 0; }
+.beam-l { left: -80px; -webkit-animation: swayL 7s ease-in-out infinite alternate; animation: swayL 7s ease-in-out infinite alternate; }
+.beam-r { right: -80px; -webkit-animation: swayR 8s ease-in-out infinite alternate; animation: swayR 8s ease-in-out infinite alternate; }
+@-webkit-keyframes swayL { from { -webkit-transform: rotate(-30deg); } to { -webkit-transform: rotate(-12deg); } }
+@keyframes swayL { from { -webkit-transform: rotate(-30deg); transform: rotate(-30deg); } to { -webkit-transform: rotate(-12deg); transform: rotate(-12deg); } }
+@-webkit-keyframes swayR { from { -webkit-transform: rotate(30deg); } to { -webkit-transform: rotate(12deg); } }
+@keyframes swayR { from { -webkit-transform: rotate(30deg); transform: rotate(30deg); } to { -webkit-transform: rotate(12deg); transform: rotate(12deg); } }
+
+.floor { position: absolute; left: -400px; top: 905px; width: 2720px; height: 700px; border-radius: 50%; background: #F5F5F2; }
+.floor-line { position: absolute; left: -400px; top: 905px; width: 2720px; height: 700px; border-radius: 50%; border-top: 3px solid #E6E6E1; box-sizing: border-box; }
+
+.logo { position: absolute; left: 96px; top: 96px; height: 64px; width: 232px; z-index: 5; }
+
+/* ---------- Screens ---------- */
+.screen {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+  opacity: 0;
+  -webkit-transform: translate3d(0, 40px, 0); transform: translate3d(0, 40px, 0);
+  -webkit-transition: opacity 0.45s ease-out, -webkit-transform 0.45s ease-out;
+  transition: opacity 0.45s ease-out, transform 0.45s ease-out;
+  z-index: 2;
+}
+.screen.on { opacity: 1; -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0); z-index: 3; }
+
+.eyebrow { font-size: 36px; font-weight: 500; color: #5D686F; letter-spacing: 1px; }
+
+/* ---------- Marquee lights ---------- */
+.card-lights { position: absolute; background: #F5F5F2; border: 2px solid #E6E6E1; border-radius: 48px; box-sizing: border-box; }
+.bulbs { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.bulb {
+  position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px;
+  border-radius: 50%; background: #0566FF; border: 4px solid #CFE0FF; box-sizing: border-box;
+  -webkit-animation: chase 1.2s linear infinite; animation: chase 1.2s linear infinite;
+}
+.card-lights.flash .bulb { -webkit-animation-duration: 0.45s; animation-duration: 0.45s; }
+@-webkit-keyframes chase { 0% { opacity: 1; } 33% { opacity: 1; } 34% { opacity: 0.22; } 100% { opacity: 0.22; } }
+@keyframes chase { 0% { opacity: 1; } 33% { opacity: 1; } 34% { opacity: 0.22; } 100% { opacity: 0.22; } }
+
+/* ---------- Keys, pills ---------- */
+.key {
+  display: inline-block; min-width: 58px; height: 52px; line-height: 50px; padding: 0 12px;
+  border-radius: 12px; border: 2px solid #21262A; background: #ffffff; color: #21262A;
+  font-size: 26px; font-weight: 700; text-align: center; box-sizing: border-box; vertical-align: middle;
+}
+.key-on-blue { border-color: #ffffff; background: #ffffff; color: #0566FF; margin-right: 22px; }
+.key-lg { min-width: 84px; height: 84px; line-height: 80px; border-radius: 42px; font-size: 34px; background: #F5F5F2; border-color: #F5F5F2; }
+
+.pill {
+  display: inline-block; border-radius: 999px; font-size: 44px; font-weight: 600; line-height: 1;
+  padding: 26px 60px 26px 30px; box-sizing: border-box;
+}
+.pill-blue { background: #0566FF; color: #ffffff; }
+.pill-outline { background: #ffffff; color: #21262A; border: 3px solid #21262A; padding: 22px 56px 22px 26px; }
+.pill-outline .key { margin-right: 22px; }
+.pill.focus { box-shadow: 0 0 0 6px #ffffff, 0 0 0 12px #0566FF; }
+.pulse { -webkit-animation: pulse 1.6s ease-in-out infinite; animation: pulse 1.6s ease-in-out infinite; }
+@-webkit-keyframes pulse { 0%, 100% { -webkit-transform: scale(1); } 50% { -webkit-transform: scale(1.06); } }
+@keyframes pulse { 0%, 100% { -webkit-transform: scale(1); transform: scale(1); } 50% { -webkit-transform: scale(1.06); transform: scale(1.06); } }
+
+/* ---------- Icons ---------- */
+.ico { display: inline-block; width: 56px; height: 56px; vertical-align: middle; position: relative; border-radius: 50%; }
+.ico-check { background-position: center; background-repeat: no-repeat; background-size: contain; border-radius: 0; }
+.ico-x { background: #21262A; }
+.ico-x:before, .ico-x:after {
+  content: ""; position: absolute; left: 22%; top: 44%; width: 56%; height: 12%; background: #ffffff; border-radius: 4px;
+  -webkit-transform: rotate(45deg); transform: rotate(45deg);
+}
+.ico-x:after { -webkit-transform: rotate(-45deg); transform: rotate(-45deg); }
+
+/* ---------- Intro ---------- */
+.marquee { left: 300px; top: 210px; width: 1320px; height: 590px; }
+.intro-body { position: absolute; left: 0; top: 0; width: 100%; height: 100%; text-align: center; padding-top: 92px; box-sizing: border-box; }
+.title { margin: 22px 0 0; font-size: 140px; line-height: 1.05; font-weight: 500; letter-spacing: -2px; color: #21262A; }
+.intro-sub { margin-top: 18px; font-size: 52px; font-weight: 500; color: #21262A; }
+.intro-body .pill { margin-top: 48px; }
+.intro-how { position: absolute; left: 96px; width: 1728px; top: 838px; text-align: center; font-size: 34px; color: #5D686F; }
+.intro-how b { color: #21262A; font-weight: 600; }
+
+/* ---------- Question ---------- */
+.progress { position: absolute; left: 560px; width: 800px; top: 98px; text-align: center; }
+.progress-label { display: block; font-size: 34px; font-weight: 600; color: #21262A; }
+.dots { display: block; margin-top: 14px; height: 36px; }
+.dot { display: inline-block; width: 36px; height: 36px; margin: 0 9px; border-radius: 50%; box-sizing: border-box; border: 3px solid #C9CDD0; background-color: #ffffff; vertical-align: middle; position: relative; }
+.dot.cur { border-color: #0566FF; background-color: #0566FF; }
+.dot.ok { border: 0; border-radius: 0; background-color: transparent; background-size: contain; background-repeat: no-repeat; background-position: center; }
+.dot.miss { border: 0; background-color: #5D686F; }
+
+.streak {
+  position: absolute; right: 96px; top: 100px; height: 72px; padding: 0 30px 0 14px; border-radius: 36px;
+  background: #ffffff; border: 2px solid #E6E6E1; box-sizing: border-box; line-height: 68px; white-space: nowrap;
+}
+.streak-ico { width: 44px; height: 44px; margin-right: 12px; }
+.streak-label { font-size: 30px; font-weight: 500; color: #5D686F; vertical-align: middle; }
+.streak-num { display: inline-block; margin-left: 14px; font-size: 44px; font-weight: 700; color: #034CD1; vertical-align: middle; min-width: 28px; text-align: center; }
+.streak.bump .streak-num { -webkit-animation: bump 0.5s ease-out; animation: bump 0.5s ease-out; }
+@-webkit-keyframes bump { 0% { -webkit-transform: scale(1.8); } 100% { -webkit-transform: scale(1); } }
+@keyframes bump { 0% { -webkit-transform: scale(1.8); transform: scale(1.8); } 100% { -webkit-transform: scale(1); transform: scale(1); } }
+
+.qcard { left: 240px; top: 220px; width: 1440px; height: 410px; }
+.face {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 0 110px;
+  display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column;
+  -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center;
+  text-align: center;
+  -webkit-transition: opacity 0.35s ease-out, -webkit-transform 0.35s ease-out;
+  transition: opacity 0.35s ease-out, transform 0.35s ease-out;
+}
+.question { margin-top: 18px; font-size: 96px; line-height: 1.12; font-weight: 500; letter-spacing: -1px; }
+.qface.pop { -webkit-animation: pop 0.5s ease-out; animation: pop 0.5s ease-out; }
+@-webkit-keyframes pop { 0% { opacity: 0; -webkit-transform: scale(0.9); } 100% { opacity: 1; -webkit-transform: scale(1); } }
+@keyframes pop { 0% { opacity: 0; -webkit-transform: scale(0.9); transform: scale(0.9); } 100% { opacity: 1; -webkit-transform: scale(1); transform: scale(1); } }
+.rface { opacity: 0; -webkit-transform: scale(0.94); transform: scale(0.94); }
+.revealed .qface { opacity: 0; }
+.revealed .rface { opacity: 1; -webkit-transform: scale(1); transform: scale(1); }
+.result { font-size: 44px; font-weight: 700; color: #21262A; }
+.result .ico { width: 52px; height: 52px; margin: -6px 16px 0 0; }
+.result.good { color: #1E8A3E; }
+.verdict { margin-top: 10px; font-size: 92px; line-height: 1.1; font-weight: 500; color: #034CD1; letter-spacing: -1px; }
+.why { margin-top: 16px; font-size: 40px; line-height: 1.3; color: #21262A; }
+
+/* The studio audience reacts, bottom-right of the card (clear of the streak pill). */
+.bubble {
+  position: absolute; right: -36px; bottom: -44px; padding: 14px 34px 12px; border-radius: 40px;
+  background: #ffffff; border: 3px solid #21262A; text-align: center;
+  opacity: 0; -webkit-transform: rotate(-5deg) scale(0.4); transform: rotate(-5deg) scale(0.4);
+  -webkit-transition: opacity 0.25s ease-out, -webkit-transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
+  transition: opacity 0.25s ease-out, transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.bubble.on { opacity: 1; -webkit-transform: rotate(-5deg) scale(1); transform: rotate(-5deg) scale(1); }
+.bubble-big { display: block; font-size: 56px; font-weight: 700; line-height: 1.05; }
+.bubble-small { display: block; font-size: 28px; color: #5D686F; }
+
+.timer, .next-row { position: absolute; left: 240px; width: 1440px; top: 654px; height: 52px; -webkit-transition: opacity 0.3s; transition: opacity 0.3s; }
+.timer-track { position: absolute; left: 0; top: 16px; width: 1330px; height: 20px; border-radius: 10px; background: #E6E6E1; overflow: hidden; }
+.timer-fill { width: 100%; height: 100%; background: #0566FF; border-radius: 10px; -webkit-transform-origin: 0 50%; transform-origin: 0 50%; }
+.timer-num { position: absolute; right: 0; top: 0; width: 84px; text-align: right; font-size: 48px; line-height: 52px; font-weight: 700; color: #21262A; }
+.timer-num.urgent { -webkit-animation: bump 0.4s ease-out; animation: bump 0.4s ease-out; color: #034CD1; }
+.next-row { opacity: 0; text-align: center; font-size: 36px; font-weight: 600; line-height: 52px; }
+.next-row .key { margin-right: 18px; }
+.revealing .timer { opacity: 0; }
+.revealing .next-row { opacity: 1; }
+
+.answer {
+  position: absolute; top: 740px; width: 680px; height: 150px; border-radius: 75px; box-sizing: border-box;
+  background: #ffffff; border: 4px solid #21262A; padding: 0 30px; white-space: nowrap;
+  display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  -webkit-transition: opacity 0.3s, -webkit-transform 0.3s; transition: opacity 0.3s, transform 0.3s;
+}
+.ans-yes { left: 240px; }
+.ans-no { left: 1000px; -webkit-box-pack: end; -webkit-justify-content: flex-end; justify-content: flex-end; }
+.ans-text { font-size: 60px; font-weight: 600; }
+.ans-ico { width: 64px; height: 64px; }
+.ans-yes .ans-ico { margin: 0 22px 0 28px; }
+.ans-no .ans-ico { margin: 0 28px 0 22px; }
+.answer.picked { background: #0566FF; border-color: #0566FF; color: #ffffff; -webkit-transform: scale(1.05); transform: scale(1.05); box-shadow: 0 0 0 6px #ffffff, 0 0 0 12px #0566FF; }
+.answer.picked .key-lg { background: #ffffff; border-color: #ffffff; color: #0566FF; }
+.answer.dim { opacity: 0.4; }
+.tag {
+  position: absolute; left: 50%; top: -30px; width: 260px; margin-left: -130px; height: 52px; line-height: 46px;
+  border-radius: 26px; background: #ffffff; border: 3px solid #1E8A3E; color: #1E8A3E; box-sizing: border-box;
+  font-size: 28px; font-weight: 700; text-align: center; opacity: 0;
+}
+.answer.correct .tag { opacity: 1; }
+.answer.correct { opacity: 1; }
+
+/* ---------- Score + CTA ---------- */
+.score-col { position: absolute; left: 96px; top: 236px; width: 990px; }
+.score-big { margin-top: 0; font-size: 210px; line-height: 1; font-weight: 500; letter-spacing: -6px; color: #21262A; }
+.score-of { color: #5D686F; font-size: 140px; letter-spacing: -2px; }
+.score-title { margin-top: 6px; font-size: 70px; line-height: 1.1; font-weight: 500; color: #0566FF; letter-spacing: -1px; white-space: nowrap; }
+.score-icons { margin-top: 26px; height: 60px; }
+.score-icons .ico { width: 60px; height: 60px; margin-right: 18px; }
+.score-missed { margin-top: 26px; font-size: 34px; line-height: 1.3; color: #5D686F; }
+.score-missed b { color: #21262A; font-weight: 600; }
+.score-col .pill { margin-top: 34px; font-size: 40px; }
+#sScore.on .score-big { -webkit-animation: pop 0.6s ease-out; animation: pop 0.6s ease-out; }
+
+.cta-card {
+  position: absolute; left: 1124px; top: 196px; width: 700px; height: 700px; box-sizing: border-box;
+  background: #F5F5F2; border: 2px solid #E6E6E1; border-radius: 32px; text-align: center; padding: 44px 40px 0;
+}
+.cta-head { font-size: 50px; line-height: 1.12; font-weight: 500; letter-spacing: -0.5px; }
+.cta-sub { margin-top: 12px; font-size: 34px; color: #5D686F; }
+.qr-box { width: 300px; height: 300px; margin: 30px auto 0; background: #ffffff; border-radius: 24px; border: 2px solid #E6E6E1; box-sizing: border-box; padding: 18px; }
+.qr-box canvas { display: block; width: 260px; height: 260px; }
+.cta-scan { margin-top: 26px; font-size: 42px; font-weight: 700; }
+.cta-url { margin-top: 8px; font-size: 32px; color: #034CD1; text-decoration: underline; }
+
+/* ---------- Footer + hint (inside the 96px title-safe bottom) ---------- */
+.footer { position: absolute; left: 96px; top: 932px; font-size: 28px; line-height: 44px; color: #5D686F; z-index: 6; }
+.hint { position: absolute; right: 96px; top: 926px; height: 56px; z-index: 6; white-space: nowrap; }
+.hint span { display: inline-block; margin-left: 40px; font-size: 30px; font-weight: 600; line-height: 56px; color: #21262A; }
+.hint .key { margin-right: 12px; height: 48px; line-height: 44px; min-width: 52px; font-size: 24px; }
+
+/* ---------- Confetti ---------- */
+.confetti { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; z-index: 40; pointer-events: none; }
+.cf { position: absolute; top: -60px; width: 18px; height: 30px; border-radius: 3px; opacity: 0; }
+.cf.go { -webkit-animation-fill-mode: both; animation-fill-mode: both; -webkit-animation-timing-function: cubic-bezier(0.3, 0.5, 0.6, 1); animation-timing-function: cubic-bezier(0.3, 0.5, 0.6, 1); -webkit-animation-iteration-count: 1; animation-iteration-count: 1; }
+@-webkit-keyframes fallA { 0% { opacity: 1; -webkit-transform: translate3d(0,0,0) rotate(0deg); } 85% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translate3d(140px,1200px,0) rotate(620deg); } }
+@keyframes fallA { 0% { opacity: 1; -webkit-transform: translate3d(0,0,0) rotate(0deg); transform: translate3d(0,0,0) rotate(0deg); } 85% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translate3d(140px,1200px,0) rotate(620deg); transform: translate3d(140px,1200px,0) rotate(620deg); } }
+@-webkit-keyframes fallB { 0% { opacity: 1; -webkit-transform: translate3d(0,0,0) rotate(0deg); } 85% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translate3d(-160px,1200px,0) rotate(-540deg); } }
+@keyframes fallB { 0% { opacity: 1; -webkit-transform: translate3d(0,0,0) rotate(0deg); transform: translate3d(0,0,0) rotate(0deg); } 85% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translate3d(-160px,1200px,0) rotate(-540deg); transform: translate3d(-160px,1200px,0) rotate(-540deg); } }
+@-webkit-keyframes fallC { 0% { opacity: 1; -webkit-transform: translate3d(0,0,0) rotate(0deg) scale(0.8); } 85% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translate3d(40px,1200px,0) rotate(400deg) scale(0.8); } }
+@keyframes fallC { 0% { opacity: 1; -webkit-transform: translate3d(0,0,0) rotate(0deg) scale(0.8); transform: translate3d(0,0,0) rotate(0deg) scale(0.8); } 85% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translate3d(40px,1200px,0) rotate(400deg) scale(0.8); transform: translate3d(40px,1200px,0) rotate(400deg) scale(0.8); } }
+</style>
+<style>.ico-check{background-image:url(data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4gPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB3aWR0aD0iMzBweCIgaGVpZ2h0PSIzMXB4IiB2aWV3Qm94PSIwIDAgMzAgMzEiPiA8dGl0bGU+dHVyYm8tY2hlY2tiYWxsPC90aXRsZT4gPGcgaWQ9IlBhZ2UtMSIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+IDxnIGlkPSJ0dXJiby1jaGVja2JhbGwiIGZpbGw9IiNENTJCMUUiPiA8cGF0aCBkPSJNMTMuMjQzMzYwMSwyNy4wMzMxNTc4IEMxMC45Mzk2Nzk0LDI1LjYxODQ1MDcgNy41ODM5NzcwNywyMy4xMDUxNDk0IDUuMDc0NDkwNDIsMjAuOTEwMjcyOSBDNS41MzYwMTE2NSwxOS41NDE3OTgxIDYuMDU1MjkzMTQsMTguMjAxNjQwNSA2LjYzMjg5NTY1LDE2Ljg5MzI2NzYgQzguMjA3NTYzNDgsMTguMzI5OTM1IDkuODUxMjA3MTMsMTkuNjg4MDA3NyAxMS41NTkzNDA0LDIwLjk1ODIzODkgQzE0LjM2NzE2MTUsMTUuNDU0Mjg4NSAxOC4zMDk0MzksMTAuNjU4ODQ3NCAyMy4wNjIwNDIxLDYuODk3Mjc1MTggQzIzLjk5OTEwNDEsNy44NjIzNzM2IDI0Ljc3NTIyMjQsOC45OTI3NTIzMyAyNS4zNDgzMzg2LDEwLjI0MTAyMzMgQzIwLjg4NzkwMTMsMTMuODY4NTIyIDE2LjIzMDYzMDYsMTkuMDY1NjA1OCAxMy4yNDMzNjAxLDI3LjAzMzE1NzggTTE0Ljg4MTM5NiwwIEM2LjY2MjYxNjk1LDAgMi44OTgyNjY0MmUtMTUsNi44NjU0OTA0OSAyLjg5ODI2NjQyZS0xNSwxNS4zMzUyNDA0IEMyLjg5ODI2NjQyZS0xNSwyMy44MDQ5OTAyIDYuNjYyNjE2OTUsMzAuNjcxMDU4NyAxNC44ODEzOTYsMzAuNjcxMDU4NyBDMjMuMTAwMTc1LDMwLjY3MTA1ODcgMjkuNzYyNzkyLDIzLjgwNDk5MDIgMjkuNzYyNzkyLDE1LjMzNTI0MDQgQzI5Ljc2Mjc5Miw2Ljg2NTQ5MDQ5IDIzLjEwMDE3NSwwIDE0Ljg4MTM5NiwwIiBpZD0iU2hhcGUiPjwvcGF0aD4gPC9nPiA8L2c+IDwvc3ZnPiA=)}.answer.picked.dim{opacity:1}</style>
+<script>if(typeof globalThis==="undefined"){window.globalThis=window;}</script>
+<script>// TV-BRIDGE — ES5
+// The TV-specific plumbing lifted from the production microsite template
+// (rtb-trader packs/microsites/.../templates/v1):
+//   - 1920x1080 canvas scaled to the screen            (microsite.html.erb scaleMicrosite)
+//   - query-string parsing into window._ms.params     (_hydrator.js parseParams)
+//   - native 1080p/4K background selection            (_hydrator.js applyNativeBackground)
+//   - Tizen / Orsay ad-container postMessage bridge   (_platform_adapter.js)
+//   - remote-control key codes                        (_template_init.js onKeyDown)
+(function () {
+  "use strict";
+
+  var BACKGROUND_UHD_BREAKPOINT_PX = 2560;
+  var BACKGROUNDS = {
+    fhd: "img/bg_1920x1080.jpg",
+    uhd: "img/bg_3840x2160.jpg"
+  };
+
+  // ---------- Query params ----------
+  // rtb-delivery appends info/gdpr/deviceModel/... macros plus the ad-agent's
+  // own querystring when it redirects a click_to_microsite (clicktype 4).
+  function parseParams() {
+    var params = {};
+    var search = window.location.search;
+    if (!search || search.length < 2) return params;
+    var pairs = search.substring(1).split("&");
+    for (var i = 0; i < pairs.length; i++) {
+      var idx = pairs[i].indexOf("=");
+      if (idx > 0) {
+        try {
+          params[decodeURIComponent(pairs[i].substring(0, idx))] =
+            decodeURIComponent(pairs[i].substring(idx + 1).replace(/\+/g, " "));
+        } catch (e) { /* malformed pair — skip */ }
+      }
+    }
+    return params;
+  }
+
+  var params = parseParams();
+
+  // ---------- Platform detection (mirrors _platform_adapter.js) ----------
+  var ua = navigator.userAgent.toLowerCase();
+  var isTizen = ua.indexOf("tizen") >= 0;
+  var isOrsay = ua.indexOf("maple") >= 0 && ua.indexOf("smarttv") >= 0;
+  if (!isTizen && !isOrsay && params.isTizen === "true") isTizen = true;
+  var isOrsayLegacy = isOrsay && typeof parent !== "undefined" && typeof parent.Advertisement !== "undefined";
+  var isOrsay15 = isOrsay && !isOrsayLegacy;
+  var isBrowser = !isTizen && !isOrsay;
+
+  // ---------- Scaling ----------
+  var currentScale = 1;
+  function scaleMicrosite() {
+    var el = document.querySelector(".microsite");
+    if (!el) return;
+    currentScale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    el.style.webkitTransform = "scale(" + currentScale + ")";
+    el.style.transform = "scale(" + currentScale + ")";
+  }
+
+  // ---------- Background ----------
+  function applyNativeBackground() {
+    var el = document.getElementById("micrositeBackground");
+    if (!el) return;
+    var screenWidth = (window.screen && window.screen.width) || window.innerWidth || 1920;
+    var url = screenWidth >= BACKGROUND_UHD_BREAKPOINT_PX ? BACKGROUNDS.uhd : BACKGROUNDS.fhd;
+    if (params.bg) url = params.bg; // ?bg=<url> override for quick art swaps
+    el.style.backgroundImage = 'url("' + url.replace(/["\\]/g, "\\$&") + '")';
+  }
+
+  // ---------- Ad-container bridge ----------
+  if (isTizen) {
+    // Ask the ad container to forward the Return key to us (same as production).
+    setTimeout(function () {
+      window.parent.postMessage('{"registerKey":"Return"}', "*");
+    }, 2000);
+  }
+
+  function focusSink() {
+    var sink = document.getElementById("House_OnKey");
+    if (sink) sink.focus();
+  }
+
+  function closeMicrosite(reason) {
+    window.$KALSHI && window.$KALSHI.log && window.$KALSHI.log("close: " + reason);
+    focusSink();
+    if (isTizen) {
+      setTimeout(function () { window.parent.postMessage('{"close":""}', "*"); }, 300);
+    } else if (isOrsayLegacy) {
+      setTimeout(function () {
+        try {
+          window.$SAMSUNG && window.$SAMSUNG.widgetAPI && window.$SAMSUNG.widgetAPI.sendExitEvent();
+          window.Destroy && window.Destroy();
+        } catch (e) { /* ignore */ }
+      }, 300);
+    } else if (isOrsay15) {
+      setTimeout(function () { window.parent.postMessage('{"close":"1000"}', "*"); }, 300);
+    }
+  }
+
+  function openBrowser(url) {
+    focusSink();
+    var msg = JSON.stringify({ launchBrowser: url });
+    if (isTizen) {
+      window.parent.postMessage(msg, "*");
+      window.parent.postMessage('{"close":""}', "*");
+    } else if (isOrsayLegacy) {
+      parent.Advertisement.goDirectContents("", "WEB_BROWSER", url);
+    } else if (isOrsay15) {
+      window.parent.postMessage('{"close":"5000"}', "*");
+      window.parent.postMessage(msg, "*");
+    }
+  }
+
+  // Key codes: TV remote values first, desktop keyboard equivalents second
+  // (same pairs production uses so the page is testable in a desktop browser).
+  var KEYS = {
+    RETURN: [10009, 88],      // Return / "x"
+    EXIT:   [10182, 45],      // Exit / Insert
+    ENTER:  [13, 29443],
+    UP:     [38, 29460],
+    DOWN:   [40, 29461],
+    LEFT:   [37, 4],
+    RIGHT:  [39, 5],
+    RED:    [403, 82],        // "r"  — reload page
+    GREEN:  [404, 68],        // "d"  — toggle debug overlay
+    YELLOW: [405, 89],        // "y"  — cycle mock scenario
+    BLUE:   [406, 66]         // "b"  — toggle feed pause
+  };
+
+  function keyName(keyCode) {
+    for (var k in KEYS) {
+      if (KEYS.hasOwnProperty(k) && KEYS[k].indexOf(keyCode) !== -1) return k;
+    }
+    return null;
+  }
+
+  window._ms = {
+    params: params,
+    psid: params.psid || params.AG_PSID || params.ag_psid || "",
+    isTizen: isTizen,
+    isOrsay: isOrsay,
+    isOrsayLegacy: isOrsayLegacy,
+    isOrsay15: isOrsay15,
+    isBrowser: isBrowser
+  };
+
+  window.$SAMSUNG = window.$SAMSUNG || {};
+  window.$SAMSUNG.closeMicrosite = closeMicrosite;
+  window.$SAMSUNG.openBrowser = openBrowser;
+
+  window.TvBridge = {
+    params: params,
+    keyName: keyName,
+    getScale: function () { return currentScale; },
+    closeMicrosite: closeMicrosite,
+    openBrowser: openBrowser
+  };
+
+  window.addEventListener("resize", scaleMicrosite);
+  document.addEventListener("DOMContentLoaded", function () {
+    scaleMicrosite();
+    applyNativeBackground();
+  });
+})();
+</script>
+</head>
+<body style="background:#ffffff">
+<a id="House_OnKey" href="javascript:void(0);">&nbsp;</a>
+<div class="microsite">
+
+  <!-- Stage: spotlights and floor (scenery may bleed) -->
+  <div class="stage-bg">
+    <svg class="beam beam-l" width="700" height="1240" viewBox="0 0 700 1240">
+      <defs><linearGradient id="beamGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#0566FF" stop-opacity="0.16"/>
+        <stop offset="1" stop-color="#0566FF" stop-opacity="0"/>
+      </linearGradient></defs>
+      <polygon points="320,0 380,0 700,1240 0,1240" fill="url(#beamGrad)"/>
+    </svg>
+    <svg class="beam beam-r" width="700" height="1240" viewBox="0 0 700 1240">
+      <polygon points="320,0 380,0 700,1240 0,1240" fill="url(#beamGrad)"/>
+    </svg>
+    <div class="floor"></div>
+    <div class="floor-line"></div>
+  </div>
+
+  <img class="logo" src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjE3NCIgaGVpZ2h0PSI2MDAiIHZpZXdCb3g9IjAgMCAyMTc0IDYwMCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTMwMCA2MDBDNDY1LjY4NSA2MDAgNjAwIDQ2NS42ODUgNjAwIDMwMEM2MDAgMTM0LjMxNSA0NjUuNjg1IDAgMzAwIDBDMTM0LjMxNSAwIDAgMTM0LjMxNSAwIDMwMEMwIDQ2NS42ODUgMTM0LjMxNSA2MDAgMzAwIDYwMFoiIGZpbGw9IiNENTJCMUUiLz4KPHBhdGggZD0iTTIzMy4wNjcgNDEwQzE5OC42MDEgMzg1LjEzMyAxNjUuNDY3IDM1OC42IDEzMy43MzQgMzMwLjQ2N0MxMjIuMDY3IDM1Ni4wNjcgMTExLjYwMSAzODIuMjY3IDEwMi4zMzQgNDA5LjA2N0MxNTIuOTM0IDQ1MiAyMjAuNjAxIDUwMS4yIDI2Ny4wMDEgNTI4Ljg2N0MzMjcuMjAxIDM3MyA0MjEuMTM0IDI3MS4zMzMgNTExLjAwMSAyMDAuNEM0OTkuNDY3IDE3NiA0ODMuODAxIDE1My44NjcgNDY0LjkzNCAxMzVDMzY5LjEzNCAyMDguNDY3IDI4OS42NjcgMzAyLjMzMyAyMzMuMDY3IDQxMFoiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGQ9Ik02ODQuOTMzIDQzMS41MzRWMzk0LjRINzE3LjRWMzQwLjY2N0g3NjNWMzk0LjRIODA5LjRWNDMxLjUzNEg3NjNWNTE3LjczNEM3NjMgNTM0LjMzNCA3NjYuODY2IDU0Ni4zMzQgNzg3LjMzMyA1NDYuMzM0Qzc5My41MzMgNTQ2LjMzNCA4MDEuNjY3IDU0NS4yIDgwNy4wNjcgNTQyLjQ2N0w4MDguNiA1NzguOEM4MDAuNDY2IDU4MS44NjcgNzg4LjEzMyA1ODMuOCA3NzcuNjY3IDU4My44QzcyOC41MzMgNTgzLjggNzE3LjMzMyA1NTMuNjY3IDcxNy4zMzMgNTE4LjA2N1Y0MzEuNTM0SDY4NC45MzNaIiBmaWxsPSJibGFjayIvPgo8cGF0aCBkPSJNMTAxMS4yNyA1ODBIOTY3LjJWNTUwLjJIOTY2LjRDOTU4LjI2NyA1NjguNzM0IDkzNi4yNjcgNTg1LjQgOTA4LjggNTg1LjRDODYwLjQ2NyA1ODUuNCA4NDAuMzM0IDU0OC4yNjcgODQwLjMzNCA1MTAuNFYzOTQuNEg4ODYuNzM0VjQ5Ny4yNjdDODg2LjczNCA1MTkuMzM0IDg5MS43MzQgNTQ2LjczNCA5MjEuNTM0IDU0Ni43MzRDOTUwLjkzNCA1NDYuNzM0IDk2NC44NjcgNTIxLjIgOTY0Ljg2NyA0OTYuNDY3VjM5NC40SDEwMTEuMjdWNTgwWiIgZmlsbD0iYmxhY2siLz4KPHBhdGggZD0iTTEwNTkuMjcgMzkwLjkzM0gxMTAzLjczVjQyMS44NjdIMTEwNC41M0MxMTE0LjYgNDAwLjYgMTEzNC4zMyAzODUuNTMzIDExNTguNjcgMzg1LjUzM0MxMTYyLjEzIDM4NS41MzMgMTE2Ni44IDM4NS45MzMgMTE2OS44NyAzODYuNjY3VjQyOS4yQzExNjMuNjcgNDI3LjY2NyAxMTU5LjggNDI3LjI2NiAxMTU1LjUzIDQyNy4yNjZDMTExMy44IDQyNy4yNjYgMTEwNS42NyA0NjMuNiAxMTA1LjY3IDQ3Ny4xMzNWNTc2LjUzM0gxMDU5LjI3VjM5MC45MzNWMzkwLjkzM1oiIGZpbGw9ImJsYWNrIi8+CjxwYXRoIGQ9Ik0xMjQ2LjQgMjg3LjY2N1Y0MThIMTI0Ny41M0MxMjU3LjIgNDA2IDEyNzUuNzMgMzg5IDEzMDkuOCAzODlDMTM2Mi44IDM4OSAxMzk5Ljg3IDQzMS41MzQgMTM5OS44NyA0ODYuNDY3QzEzOTkuODcgNTQwLjYgMTM2NS4wNyA1ODUuNDY3IDEzMDguNiA1ODUuNDY3QzEyODIuNjcgNTg1LjQ2NyAxMjU3LjUzIDU3My40NjcgMTI0NC44IDU1Mi4ySDEyNDRWNTgwLjA2N0gxMTk5LjkzVjI4Ny43MzRIMTI0Ni40VjI4Ny42NjdaTTEyOTkuMzMgNDI2Ljg2N0MxMjY1LjMzIDQyNi44NjcgMTI0NC44IDQ1OC4yIDEyNDQuOCA0ODcuMkMxMjQ0LjggNTE2LjIgMTI2NS4yNyA1NDYuNzM0IDEyOTkuMzMgNTQ2LjczNEMxMzM1LjI3IDU0Ni43MzQgMTM1Mi42NyA1MTUuNCAxMzUyLjY3IDQ4Ni40QzEzNTIuNzMgNDU3LjQgMTMzNS4zMyA0MjYuODY3IDEyOTkuMzMgNDI2Ljg2N1oiIGZpbGw9ImJsYWNrIi8+CjxwYXRoIGQ9Ik0xNTIwLjkzIDM4OUMxNTc3IDM4OSAxNjIxLjg3IDQyOC4wNjcgMTYyMS44NyA0ODYuNDY3QzE2MjEuODcgNTQ0Ljg2NyAxNTc3IDU4NS40NjcgMTUyMC45MyA1ODUuNDY3QzE0NjQuODcgNTg1LjQ2NyAxNDIwIDU0NC44NjcgMTQyMCA0ODYuNDY3QzE0MjAgNDI4LjA2NyAxNDY0Ljg3IDM4OSAxNTIwLjkzIDM4OVpNMTUyMC45MyA1NDYuNzMzQzE1NTcuNjcgNTQ2LjczMyAxNTc0LjY3IDUxNS40IDE1NzQuNjcgNDg2LjRDMTU3NC42NyA0NTcuNCAxNTU3LjY3IDQyNi44NjcgMTUyMC45MyA0MjYuODY3QzE0ODQuMiA0MjYuODY3IDE0NjcuMiA0NTcuNCAxNDY3LjIgNDg2LjRDMTQ2Ny4yIDUxNS40IDE0ODQuMiA1NDYuNzMzIDE1MjAuOTMgNTQ2LjczM1oiIGZpbGw9ImJsYWNrIi8+CjxwYXRoIGQ9Ik0xNjMxLjQ3IDQzMS41MzRWMzk0LjRIMTY2My45M1YzNDAuNjY3SDE3MDkuNTNWMzk0LjRIMTc1NS45M1Y0MzEuNTM0SDE3MDkuNTNWNTE3LjczNEMxNzA5LjUzIDUzNC4zMzQgMTcxMy40IDU0Ni4zMzQgMTczMy44NyA1NDYuMzM0QzE3NDAuMDcgNTQ2LjMzNCAxNzQ4LjIgNTQ1LjIgMTc1My42IDU0Mi40NjdMMTc1NS4xMyA1NzguOEMxNzQ3IDU4MS44NjcgMTczNC42NyA1ODMuOCAxNzI0LjIgNTgzLjhDMTY3NS4wNyA1ODMuOCAxNjYzLjg3IDU1My42NjcgMTY2My44NyA1MTguMDY3VjQzMS41MzRIMTYzMS40N1oiIGZpbGw9ImJsYWNrIi8+CjxwYXRoIGQ9Ik0xOTA4LjczIDU1Ni40SDE5MDcuNkMxODk4LjMzIDU3Mi42NjcgMTg3Ni4yNyA1ODQuNiAxODUwIDU4NC42QzE4MjAuMiA1ODQuNiAxNzgwLjQgNTcwLjI2NyAxNzgwLjQgNTI3QzE3ODAuNCA0NzEuNzMzIDE4NTAgNDY0IDE5MDggNDY0VjQ1OS4zMzNDMTkwOCA0MzYuNTMzIDE4ODguNjcgNDI1LjMzMyAxODY1LjQ3IDQyNS4zMzNDMTg0NS43MyA0MjUuMzMzIDE4MjYuOCA0MzQuNiAxODE0LjggNDQ2LjZMMTc5MC44IDQxOC40QzE4MTEuNjcgMzk5LjA2NyAxODQxLjA3IDM4OSAxODY5LjI3IDM4OUMxOTM1LjggMzg5IDE5NTIgNDMwIDE5NTIgNDY3LjEzM1Y1ODAuMDY3SDE5MDguNjdWNTU2LjRIMTkwOC43M1pNMTkwNy45MyA0OTUuMzMzSDE4OTcuNDdDMTg2OC4wNyA0OTUuMzMzIDE4MjYuNzMgNDk4LjggMTgyNi43MyA1MjYuMjY3QzE4MjYuNzMgNTQ0LjA2NyAxODQzLjMzIDU0OS40NjcgMTg1OS4yIDU0OS40NjdDMTg5MC45MyA1NDkuNDY3IDE5MDcuOTMgNTMxLjI2NyAxOTA3LjkzIDUwMS45MzNWNDk1LjMzM1oiIGZpbGw9ImJsYWNrIi8+CjxwYXRoIGQ9Ik0yMDQwLjYgNDgxLjRMMTk3My43MyAzOTQuNEgyMDI5LjRMMjA2OS42IDQ1MkwyMTExIDM5NC40SDIxNjQuMzNMMjA5Ny44IDQ4MS40TDIxNzMuNiA1ODBIMjExNy4xM0wyMDY4LjggNTEyLjMzNEwyMDIwLjA3IDU4MEgxOTY1LjEzTDIwNDAuNiA0ODEuNFoiIGZpbGw9ImJsYWNrIi8+CjxwYXRoIGQ9Ik0xMTkzLjMzIDEzOS4yNjdDMTE5My4zMyAxODYuMzM0IDEyMzEgMjIwLjczNCAxMjc4Ljg3IDIyMC43MzRDMTMyNi43MyAyMjAuNzM0IDEzNjQuNDcgMTg2LjQwMSAxMzY0LjQ3IDEzOS4yNjdWMzEuMjAwN0gxMzE4LjA3VjEzMy43MzRDMTMxOC4wNyAxNTkuMTM0IDEzMDEuMDcgMTc2LjEzNCAxMjc4LjczIDE3Ni4xMzRDMTI1Ni4zMyAxNzYuMTM0IDEyMzkuNCAxNTkuMTM0IDEyMzkuNCAxMzMuNzM0VjMxLjIwMDdIMTE5My4wN0wxMTkzLjMzIDEzOS4yNjdaIiBmaWxsPSJibGFjayIvPgo8cGF0aCBkPSJNMTQ4OC4zMyA3NC42MDA2SDE1NDMuNjdWMjE3LjAwMUgxNTkwVjc0LjYwMDZIMTY0NS4yN1YzMS4yMDA3SDE0ODguMzNWNzQuNjAwNloiIGZpbGw9ImJsYWNrIi8+CjxwYXRoIGQ9Ik0xNDU4LjQgMzEuMjY2NkgxNDEyLjA3VjIxNy4wNjdIMTQ1OC40VjMxLjI2NjZaIiBmaWxsPSJibGFjayIvPgo8cGF0aCBkPSJNMTAwNi4xMyA3NC42MDA2SDEwNjEuNDdWMjE3LjAwMUgxMTA3LjhWNzQuNjAwNkgxMTYzLjA3VjMxLjIwMDdIMTAwNi4xM1Y3NC42MDA2WiIgZmlsbD0iYmxhY2siLz4KPHBhdGggZD0iTTc2MyAzMS4yNjY2SDcxNi42NjdWMjE3LjA2N0g3NjNWMTI0LjJWMzEuMjY2NloiIGZpbGw9ImJsYWNrIi8+CjxwYXRoIGQ9Ik05ODEuNzM0IDEwOC45MzNDOTgxLjczNCA2MS44NjY4IDk0NCAyNy40NjY4IDg5Ni4xMzQgMjcuNDY2OEM4NDguMjY3IDI3LjQ2NjggODEwLjUzNCA2MS44MDAxIDgxMC41MzQgMTA4LjkzM1YyMTdIODU2Ljg2N1YxMTQuNDY3Qzg1Ni44NjcgODkuMDY2OCA4NzMuODY3IDcyLjA2NjggODk2LjIwMSA3Mi4wNjY4QzkxOC41MzQgNzIuMDY2OCA5MzUuNTM0IDg5LjA2NjggOTM1LjUzNCAxMTQuNDY3VjIxN0g5ODEuODY3TDk4MS43MzQgMTA4LjkzM1oiIGZpbGw9ImJsYWNrIi8+Cjwvc3ZnPgo=" alt="Intuit TurboTax"/>
+
+  <!-- 1. Hook -->
+  <div class="screen on" id="sIntro">
+    <div class="marquee card-lights" id="introCard">
+      <div class="bulbs"></div>
+      <div class="intro-body">
+        <p class="eyebrow">A TurboTax game show</p>
+        <h1 class="title">Deductible or not?</h1>
+        <p class="intro-sub">5 questions. Beat the room.</p>
+        <div class="pill pill-blue pulse"><span class="key key-on-blue">OK</span>Press OK to play</div>
+      </div>
+    </div>
+    <p class="intro-how">Shout your answer, then press <b>&#9664; Deductible</b> or <b>Nope &#9654;</b></p>
+  </div>
+
+  <!-- 2. Questions -->
+  <div class="screen" id="sQuestion">
+    <div class="progress">
+      <span class="progress-label" id="qLabel">Question 1 of 5</span>
+      <span class="dots" id="qDots"></span>
+    </div>
+    <div class="streak" id="streak"><span class="ico ico-check streak-ico"></span><span class="streak-label">Streak</span><span class="streak-num" id="streakNum">0</span></div>
+
+    <div class="qcard card-lights" id="qCard">
+      <div class="bulbs"></div>
+      <div class="face qface" id="qFace">
+        <p class="eyebrow">Deductible or not?</p>
+        <p class="question" id="qText">Your guard dog?</p>
+      </div>
+      <div class="face rface" id="rFace">
+        <p class="result" id="rResult"><span class="ico" id="rIco"></span><span id="rResultText">You got it!</span></p>
+        <p class="verdict" id="rVerdict">Sometimes.</p>
+        <p class="why" id="rWhy"></p>
+      </div>
+      <div class="bubble" id="bubble"><span class="bubble-big">Ooooh!</span><span class="bubble-small">says the studio audience</span></div>
+    </div>
+
+    <div class="timer" id="timer">
+      <div class="timer-track"><div class="timer-fill" id="timerFill"></div></div>
+      <span class="timer-num" id="timerNum">8</span>
+    </div>
+    <div class="next-row" id="nextRow"><span class="key">OK</span>Next question</div>
+
+    <div class="answer ans-yes" id="ansYes">
+      <span class="key key-lg">&#9664;</span><span class="ico ico-check ans-ico"></span><span class="ans-text">Deductible</span>
+      <span class="tag">Right answer</span>
+    </div>
+    <div class="answer ans-no" id="ansNo">
+      <span class="ans-text">Nope</span><span class="ico ico-x ans-ico"></span><span class="key key-lg">&#9654;</span>
+      <span class="tag">Right answer</span>
+    </div>
+  </div>
+
+  <!-- 3. Score + 4. CTA -->
+  <div class="screen" id="sScore">
+    <div class="score-col">
+      <p class="eyebrow">Your score</p>
+      <p class="score-big"><span id="scoreNum">4</span><span class="score-of">/5</span></p>
+      <p class="score-title" id="scoreTitle">Tax pro in training!</p>
+      <div class="score-icons" id="scoreIcons"></div>
+      <p class="score-missed" id="scoreMissed"></p>
+      <div class="pill pill-outline focus"><span class="key">OK</span>Rematch</div>
+    </div>
+    <div class="cta-card">
+      <p class="cta-head">Tax rules are full of surprises.</p>
+      <p class="cta-sub">Don&#8217;t leave money on the table.</p>
+      <div class="qr-box"><canvas id="qr" width="260" height="260" aria-label="QR code"></canvas></div>
+      <p class="cta-scan">Scan to start my taxes</p>
+      <p class="cta-url">turbotax.intuit.com</p>
+    </div>
+  </div>
+
+  <p class="footer">Not tax advice. Rules vary by situation.</p>
+  <div class="hint" id="hint"></div>
+  <div class="confetti" id="confetti"></div>
+  <div id="exitButton" title="Exit"><svg xmlns="http://www.w3.org/2000/svg" width="34" height="30" viewBox="0 0 34 30" fill="none"><path d="M11.5557 2.67676L7.48633 6.57812H21.4648L21.834 6.58301C25.0219 6.66665 27.8712 7.83715 30.3057 10.0566C32.5669 12.1183 33.824 14.3784 33.9688 16.8037L34 16.8047L33.9902 17.9355L34 19.0664H33.9688C33.8243 21.4922 32.5672 23.7525 30.3057 25.8145C27.8712 28.0339 25.0219 29.2044 21.834 29.2881L21.4648 29.293H2.47754V25.585H21.4648C23.8697 25.585 25.9558 24.7624 27.8066 23.0752C29.4103 21.6132 30.1936 20.2076 30.2715 18.8262L30.2773 18.6289L30.2822 17.9355L30.2773 17.2422L30.2715 17.0449C30.1936 15.6636 29.4102 14.2588 27.8066 12.7969C25.9557 11.1094 23.8699 10.2861 21.4648 10.2861H7.06641L11.5605 14.623L8.98535 17.291L0 8.61914L8.99023 0L11.5557 2.67676Z" fill="white"/></svg></div>
+</div>
+<script>// Deductible or Not? — settings. ES5.
+window.SITE_CONFIG = {
+  qrUrl: "https://turbotax.intuit.com/", // overridden by ?short_target_url= / ?qr= / ?target_url=
+  rounds: 5,          // questions per game
+  questionMs: 8000,   // time on the clock per question
+  revealMs: 6500,     // reveal auto-advances after this (OK skips)
+  sound: true
+};
+</script>
+<script>/**
+ * qrcode-generator v1.4.4 (lite) — Byte-mode only, no output renderers.
+ * Original: Copyright (c) 2009 Kazuhiko Arase, MIT License
+ * https://github.com/kazuhikoarase/qrcode-generator
+ *
+ * Stripped for Samsung TV microsite use case:
+ *   - Only Byte mode encoding (URLs)
+ *   - Only matrix generation (isDark/getModuleCount)
+ *   - Removed: createTableTag, createSvgTag, createImgTag, createDataURL,
+ *              createASCII, renderTo2dContext, GIF encoder, Base64 encoder/decoder,
+ *              Numeric/Alphanumeric/Kanji modes, createStringToBytes, UMD wrapper
+ */
+var qrcode = function() {
+
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = [];
+    var _this = {};
+
+    var makeImpl = function(test, maskPattern) {
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1)
+            modules[row][col] = null;
+        }
+        return modules;
+      }(_moduleCount);
+      setupPositionProbePattern(0, 0);
+      setupPositionProbePattern(_moduleCount - 7, 0);
+      setupPositionProbePattern(0, _moduleCount - 7);
+      setupPositionAdjustPattern();
+      setupTimingPattern();
+      setupTypeInfo(test, maskPattern);
+      if (_typeNumber >= 7) setupTypeNumber(test);
+      if (_dataCache == null) _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+      mapData(_dataCache, maskPattern);
+    };
+
+    var setupPositionProbePattern = function(row, col) {
+      for (var r = -1; r <= 7; r += 1) {
+        if (row + r <= -1 || _moduleCount <= row + r) continue;
+        for (var c = -1; c <= 7; c += 1) {
+          if (col + c <= -1 || _moduleCount <= col + c) continue;
+          if ((0 <= r && r <= 6 && (c == 0 || c == 6)) ||
+              (0 <= c && c <= 6 && (r == 0 || r == 6)) ||
+              (2 <= r && r <= 4 && 2 <= c && c <= 4)) {
+            _modules[row + r][col + c] = true;
+          } else {
+            _modules[row + r][col + c] = false;
+          }
+        }
+      }
+    };
+
+    var setupTimingPattern = function() {
+      for (var r = 8; r < _moduleCount - 8; r += 1) {
+        if (_modules[r][6] != null) continue;
+        _modules[r][6] = (r % 2 == 0);
+      }
+      for (var c = 8; c < _moduleCount - 8; c += 1) {
+        if (_modules[6][c] != null) continue;
+        _modules[6][c] = (c % 2 == 0);
+      }
+    };
+
+    var setupPositionAdjustPattern = function() {
+      var pos = QRUtil.getPatternPosition(_typeNumber);
+      for (var i = 0; i < pos.length; i += 1) {
+        for (var j = 0; j < pos.length; j += 1) {
+          var row = pos[i], col = pos[j];
+          if (_modules[row][col] != null) continue;
+          for (var r = -2; r <= 2; r += 1)
+            for (var c = -2; c <= 2; c += 1)
+              _modules[row + r][col + c] = (r == -2 || r == 2 || c == -2 || c == 2 || (r == 0 && c == 0));
+        }
+      }
+    };
+
+    var setupTypeNumber = function(test) {
+      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ((bits >> i) & 1) == 1);
+        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
+      }
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ((bits >> i) & 1) == 1);
+        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+      }
+    };
+
+    var setupTypeInfo = function(test, maskPattern) {
+      var data = (_errorCorrectionLevel << 3) | maskPattern;
+      var bits = QRUtil.getBCHTypeInfo(data);
+      for (var i = 0; i < 15; i += 1) {
+        var mod = (!test && ((bits >> i) & 1) == 1);
+        if (i < 6) _modules[i][8] = mod;
+        else if (i < 8) _modules[i + 1][8] = mod;
+        else _modules[_moduleCount - 15 + i][8] = mod;
+      }
+      for (var i = 0; i < 15; i += 1) {
+        var mod = (!test && ((bits >> i) & 1) == 1);
+        if (i < 8) _modules[8][_moduleCount - i - 1] = mod;
+        else if (i < 9) _modules[8][15 - i - 1 + 1] = mod;
+        else _modules[8][15 - i - 1] = mod;
+      }
+      _modules[_moduleCount - 8][8] = (!test);
+    };
+
+    var mapData = function(data, maskPattern) {
+      var inc = -1, row = _moduleCount - 1, bitIndex = 7, byteIndex = 0;
+      var maskFunc = QRUtil.getMaskFunction(maskPattern);
+      for (var col = _moduleCount - 1; col > 0; col -= 2) {
+        if (col == 6) col -= 1;
+        while (true) {
+          for (var c = 0; c < 2; c += 1) {
+            if (_modules[row][col - c] == null) {
+              var dark = false;
+              if (byteIndex < data.length) dark = (((data[byteIndex] >>> bitIndex) & 1) == 1);
+              if (maskFunc(row, col - c)) dark = !dark;
+              _modules[row][col - c] = dark;
+              bitIndex -= 1;
+              if (bitIndex == -1) { byteIndex += 1; bitIndex = 7; }
+            }
+          }
+          row += inc;
+          if (row < 0 || _moduleCount <= row) { row -= inc; inc = -inc; break; }
+        }
+      }
+    };
+
+    var createBytes = function(buffer, rsBlocks) {
+      var offset = 0, maxDcCount = 0, maxEcCount = 0;
+      var dcdata = new Array(rsBlocks.length), ecdata = new Array(rsBlocks.length);
+      for (var r = 0; r < rsBlocks.length; r += 1) {
+        var dcCount = rsBlocks[r].dataCount;
+        var ecCount = rsBlocks[r].totalCount - dcCount;
+        maxDcCount = Math.max(maxDcCount, dcCount);
+        maxEcCount = Math.max(maxEcCount, ecCount);
+        dcdata[r] = new Array(dcCount);
+        for (var i = 0; i < dcdata[r].length; i += 1)
+          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
+        offset += dcCount;
+        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
+        var modPoly = rawPoly.mod(rsPoly);
+        ecdata[r] = new Array(rsPoly.getLength() - 1);
+        for (var i = 0; i < ecdata[r].length; i += 1) {
+          var modIndex = i + modPoly.getLength() - ecdata[r].length;
+          ecdata[r][i] = (modIndex >= 0) ? modPoly.getAt(modIndex) : 0;
+        }
+      }
+      var totalCodeCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) totalCodeCount += rsBlocks[i].totalCount;
+      var data = new Array(totalCodeCount), index = 0;
+      for (var i = 0; i < maxDcCount; i += 1)
+        for (var r = 0; r < rsBlocks.length; r += 1)
+          if (i < dcdata[r].length) { data[index] = dcdata[r][i]; index += 1; }
+      for (var i = 0; i < maxEcCount; i += 1)
+        for (var r = 0; r < rsBlocks.length; r += 1)
+          if (i < ecdata[r].length) { data[index] = ecdata[r][i]; index += 1; }
+      return data;
+    };
+
+    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
+      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
+      var buffer = qrBitBuffer();
+      for (var i = 0; i < dataList.length; i += 1) {
+        var data = dataList[i];
+        buffer.put(data.getMode(), 4);
+        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber));
+        data.write(buffer);
+      }
+      var totalDataCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) totalDataCount += rsBlocks[i].dataCount;
+      if (buffer.getLengthInBits() > totalDataCount * 8)
+        throw 'code length overflow. (' + buffer.getLengthInBits() + '>' + totalDataCount * 8 + ')';
+      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) buffer.put(0, 4);
+      while (buffer.getLengthInBits() % 8 != 0) buffer.putBit(false);
+      while (true) {
+        if (buffer.getLengthInBits() >= totalDataCount * 8) break;
+        buffer.put(PAD0, 8);
+        if (buffer.getLengthInBits() >= totalDataCount * 8) break;
+        buffer.put(PAD1, 8);
+      }
+      return createBytes(buffer, rsBlocks);
+    };
+
+    // -----------------------------------------------------------------------
+    // Public API (only what the microsite uses)
+    // -----------------------------------------------------------------------
+
+    _this.addData = function(data) {
+      _dataList.push(qr8BitByte(data));
+      _dataCache = null;
+    };
+
+    _this.isDark = function(row, col) {
+      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) throw row + ',' + col;
+      return _modules[row][col];
+    };
+
+    _this.getModuleCount = function() { return _moduleCount; };
+
+    _this.make = function() {
+      if (_typeNumber < 1) {
+        var typeNumber = 1;
+        for (; typeNumber < 40; typeNumber++) {
+          var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, _errorCorrectionLevel);
+          var buffer = qrBitBuffer();
+          for (var i = 0; i < _dataList.length; i++) {
+            var data = _dataList[i];
+            buffer.put(data.getMode(), 4);
+            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber));
+            data.write(buffer);
+          }
+          var totalDataCount = 0;
+          for (var i = 0; i < rsBlocks.length; i++) totalDataCount += rsBlocks[i].dataCount;
+          if (buffer.getLengthInBits() <= totalDataCount * 8) break;
+        }
+        _typeNumber = typeNumber;
+      }
+      makeImpl(false, function() {
+        var minLostPoint = 0, pattern = 0;
+        for (var i = 0; i < 8; i += 1) {
+          makeImpl(true, i);
+          var lostPoint = QRUtil.getLostPoint(_this);
+          if (i == 0 || minLostPoint > lostPoint) { minLostPoint = lostPoint; pattern = i; }
+        }
+        return pattern;
+      }());
+    };
+
+    return _this;
+  };
+
+  // =========================================================================
+  // String-to-bytes conversion (default: Latin1)
+  // =========================================================================
+
+  qrcode.stringToBytesFuncs = {
+    'default': function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) bytes.push(s.charCodeAt(i) & 0xff);
+      return bytes;
+    }
+  };
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['default'];
+
+  // =========================================================================
+  // Constants
+  // =========================================================================
+
+  var QRMode = { MODE_8BIT_BYTE: 1 << 2 };
+  var QRErrorCorrectionLevel = { L: 1, M: 0, Q: 3, H: 2 };
+
+  // =========================================================================
+  // QRUtil — BCH codes, pattern positions, mask functions, penalty scoring
+  // =========================================================================
+
+  var QRUtil = function() {
+    var PATTERN_POSITION_TABLE = [
+      [],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],
+      [6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],
+      [6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],
+      [6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],
+      [6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],
+      [6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],
+      [6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]
+    ];
+    var G15 = 1335, G18 = 7973, G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+    var _this = {};
+    var getBCHDigit = function(data) { var d = 0; while (data != 0) { d += 1; data >>>= 1; } return d; };
+
+    _this.getBCHTypeInfo = function(data) {
+      var d = data << 10;
+      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15)));
+      return ((data << 10) | d) ^ G15_MASK;
+    };
+    _this.getBCHTypeNumber = function(data) {
+      var d = data << 12;
+      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18)));
+      return (data << 12) | d;
+    };
+    _this.getPatternPosition = function(typeNumber) { return PATTERN_POSITION_TABLE[typeNumber - 1]; };
+    _this.getMaskFunction = function(maskPattern) {
+      switch (maskPattern) {
+      case 0: return function(i, j) { return (i + j) % 2 == 0; };
+      case 1: return function(i, j) { return i % 2 == 0; };
+      case 2: return function(i, j) { return j % 3 == 0; };
+      case 3: return function(i, j) { return (i + j) % 3 == 0; };
+      case 4: return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3)) % 2 == 0; };
+      case 5: return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
+      case 6: return function(i, j) { return ((i * j) % 2 + (i * j) % 3) % 2 == 0; };
+      case 7: return function(i, j) { return ((i * j) % 3 + (i + j) % 2) % 2 == 0; };
+      default: throw 'bad maskPattern:' + maskPattern;
+      }
+    };
+    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+      var a = qrPolynomial([1], 0);
+      for (var i = 0; i < errorCorrectLength; i += 1) a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0));
+      return a;
+    };
+    _this.getLengthInBits = function(mode, type) {
+      // Only MODE_8BIT_BYTE is used
+      if (1 <= type && type < 10) return 8;
+      else if (type < 27) return 16;
+      else if (type < 41) return 16;
+      else throw 'type:' + type;
+    };
+    _this.getLostPoint = function(qrcode) {
+      var moduleCount = qrcode.getModuleCount(), lostPoint = 0;
+      // LEVEL 1
+      for (var row = 0; row < moduleCount; row += 1)
+        for (var col = 0; col < moduleCount; col += 1) {
+          var sameCount = 0, dark = qrcode.isDark(row, col);
+          for (var r = -1; r <= 1; r += 1) {
+            if (row + r < 0 || moduleCount <= row + r) continue;
+            for (var c = -1; c <= 1; c += 1) {
+              if (col + c < 0 || moduleCount <= col + c) continue;
+              if (r == 0 && c == 0) continue;
+              if (dark == qrcode.isDark(row + r, col + c)) sameCount += 1;
+            }
+          }
+          if (sameCount > 5) lostPoint += (3 + sameCount - 5);
+        }
+      // LEVEL 2
+      for (var row = 0; row < moduleCount - 1; row += 1)
+        for (var col = 0; col < moduleCount - 1; col += 1) {
+          var count = 0;
+          if (qrcode.isDark(row, col)) count += 1;
+          if (qrcode.isDark(row + 1, col)) count += 1;
+          if (qrcode.isDark(row, col + 1)) count += 1;
+          if (qrcode.isDark(row + 1, col + 1)) count += 1;
+          if (count == 0 || count == 4) lostPoint += 3;
+        }
+      // LEVEL 3
+      for (var row = 0; row < moduleCount; row += 1)
+        for (var col = 0; col < moduleCount - 6; col += 1)
+          if (qrcode.isDark(row, col) && !qrcode.isDark(row, col + 1) && qrcode.isDark(row, col + 2) &&
+              qrcode.isDark(row, col + 3) && qrcode.isDark(row, col + 4) && !qrcode.isDark(row, col + 5) &&
+              qrcode.isDark(row, col + 6)) lostPoint += 40;
+      for (var col = 0; col < moduleCount; col += 1)
+        for (var row = 0; row < moduleCount - 6; row += 1)
+          if (qrcode.isDark(row, col) && !qrcode.isDark(row + 1, col) && qrcode.isDark(row + 2, col) &&
+              qrcode.isDark(row + 3, col) && qrcode.isDark(row + 4, col) && !qrcode.isDark(row + 5, col) &&
+              qrcode.isDark(row + 6, col)) lostPoint += 40;
+      // LEVEL 4
+      var darkCount = 0;
+      for (var col = 0; col < moduleCount; col += 1)
+        for (var row = 0; row < moduleCount; row += 1)
+          if (qrcode.isDark(row, col)) darkCount += 1;
+      lostPoint += Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5 * 10;
+      return lostPoint;
+    };
+    return _this;
+  }();
+
+  // =========================================================================
+  // QRMath — Galois Field GF(2^8) arithmetic for Reed-Solomon
+  // =========================================================================
+
+  var QRMath = function() {
+    var EXP_TABLE = new Array(256), LOG_TABLE = new Array(256);
+    for (var i = 0; i < 8; i += 1) EXP_TABLE[i] = 1 << i;
+    for (var i = 8; i < 256; i += 1) EXP_TABLE[i] = EXP_TABLE[i-4] ^ EXP_TABLE[i-5] ^ EXP_TABLE[i-6] ^ EXP_TABLE[i-8];
+    for (var i = 0; i < 255; i += 1) LOG_TABLE[EXP_TABLE[i]] = i;
+    var _this = {};
+    _this.glog = function(n) { if (n < 1) throw 'glog(' + n + ')'; return LOG_TABLE[n]; };
+    _this.gexp = function(n) { while (n < 0) n += 255; while (n >= 256) n -= 255; return EXP_TABLE[n]; };
+    return _this;
+  }();
+
+  // =========================================================================
+  // qrPolynomial — polynomial operations over GF(2^8)
+  // =========================================================================
+
+  function qrPolynomial(num, shift) {
+    if (typeof num.length == 'undefined') throw num.length + '/' + shift;
+    var _num = function() {
+      var offset = 0;
+      while (offset < num.length && num[offset] == 0) offset += 1;
+      var _num = new Array(num.length - offset + shift);
+      for (var i = 0; i < num.length - offset; i += 1) _num[i] = num[i + offset];
+      return _num;
+    }();
+    var _this = {};
+    _this.getAt = function(index) { return _num[index]; };
+    _this.getLength = function() { return _num.length; };
+    _this.multiply = function(e) {
+      var num = new Array(_this.getLength() + e.getLength() - 1);
+      for (var i = 0; i < _this.getLength(); i += 1)
+        for (var j = 0; j < e.getLength(); j += 1)
+          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i)) + QRMath.glog(e.getAt(j)));
+      return qrPolynomial(num, 0);
+    };
+    _this.mod = function(e) {
+      if (_this.getLength() - e.getLength() < 0) return _this;
+      var ratio = QRMath.glog(_this.getAt(0)) - QRMath.glog(e.getAt(0));
+      var num = new Array(_this.getLength());
+      for (var i = 0; i < _this.getLength(); i += 1) num[i] = _this.getAt(i);
+      for (var i = 0; i < e.getLength(); i += 1) num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i)) + ratio);
+      return qrPolynomial(num, 0).mod(e);
+    };
+    return _this;
+  }
+
+  // =========================================================================
+  // QRRSBlock — Reed-Solomon block configuration table (QR versions 1-40)
+  // =========================================================================
+
+  var QRRSBlock = function() {
+    var RS_BLOCK_TABLE = [
+      // Version 1: L, M, Q, H
+      [1,26,19],[1,26,16],[1,26,13],[1,26,9],
+      // Version 2
+      [1,44,34],[1,44,28],[1,44,22],[1,44,16],
+      // Version 3
+      [1,70,55],[1,70,44],[2,35,17],[2,35,13],
+      // Version 4
+      [1,100,80],[2,50,32],[2,50,24],[4,25,9],
+      // Version 5
+      [1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],
+      // Version 6
+      [2,86,68],[4,43,27],[4,43,19],[4,43,15],
+      // Version 7
+      [2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],
+      // Version 8
+      [2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],
+      // Version 9
+      [2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],
+      // Version 10
+      [2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],
+      // Version 11
+      [4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],
+      // Version 12
+      [2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],
+      // Version 13
+      [4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],
+      // Version 14
+      [3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],
+      // Version 15
+      [5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],
+      // Version 16
+      [5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],
+      // Version 17
+      [1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],
+      // Version 18
+      [5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],
+      // Version 19
+      [3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],
+      // Version 20
+      [3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],
+      // Version 21
+      [4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],
+      // Version 22
+      [2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],
+      // Version 23
+      [4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],
+      // Version 24
+      [6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],
+      // Version 25
+      [8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],
+      // Version 26
+      [10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],
+      // Version 27
+      [8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],
+      // Version 28
+      [3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],
+      // Version 29
+      [7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],
+      // Version 30
+      [5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],
+      // Version 31
+      [13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],
+      // Version 32
+      [17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],
+      // Version 33
+      [17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],
+      // Version 34
+      [13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],
+      // Version 35
+      [12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],
+      // Version 36
+      [6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],
+      // Version 37
+      [17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],
+      // Version 38
+      [4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],
+      // Version 39
+      [20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],
+      // Version 40
+      [19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]
+    ];
+    var qrRSBlock = function(totalCount, dataCount) { return { totalCount: totalCount, dataCount: dataCount }; };
+    var _this = {};
+    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+      var rsBlock = (function(t, e) {
+        switch(e) {
+        case 1: return RS_BLOCK_TABLE[(t-1)*4+0];
+        case 0: return RS_BLOCK_TABLE[(t-1)*4+1];
+        case 3: return RS_BLOCK_TABLE[(t-1)*4+2];
+        case 2: return RS_BLOCK_TABLE[(t-1)*4+3];
+        }
+      })(typeNumber, errorCorrectionLevel);
+      if (typeof rsBlock == 'undefined') throw 'bad rs block @ typeNumber:' + typeNumber + '/errorCorrectionLevel:' + errorCorrectionLevel;
+      var length = rsBlock.length / 3, list = [];
+      for (var i = 0; i < length; i += 1) {
+        var count = rsBlock[i*3+0], totalCount = rsBlock[i*3+1], dataCount = rsBlock[i*3+2];
+        for (var j = 0; j < count; j += 1) list.push(qrRSBlock(totalCount, dataCount));
+      }
+      return list;
+    };
+    return _this;
+  }();
+
+  // =========================================================================
+  // qrBitBuffer — bit-level buffer for QR data encoding
+  // =========================================================================
+
+  var qrBitBuffer = function() {
+    var _buffer = [], _length = 0, _this = {};
+    _this.getBuffer = function() { return _buffer; };
+    _this.getAt = function(index) { return ((_buffer[Math.floor(index/8)] >>> (7-index%8)) & 1) == 1; };
+    _this.put = function(num, length) { for (var i = 0; i < length; i += 1) _this.putBit(((num >>> (length-i-1)) & 1) == 1); };
+    _this.getLengthInBits = function() { return _length; };
+    _this.putBit = function(bit) {
+      var bufIndex = Math.floor(_length / 8);
+      if (_buffer.length <= bufIndex) _buffer.push(0);
+      if (bit) _buffer[bufIndex] |= (0x80 >>> (_length % 8));
+      _length += 1;
+    };
+    return _this;
+  };
+
+  // =========================================================================
+  // qr8BitByte — Byte mode data encoder (the only mode used by microsite)
+  // =========================================================================
+
+  var qr8BitByte = function(data) {
+    var _mode = QRMode.MODE_8BIT_BYTE;
+    var _bytes = qrcode.stringToBytes(data);
+    var _this = {};
+    _this.getMode = function() { return _mode; };
+    _this.getLength = function() { return _bytes.length; };
+    _this.write = function(buffer) { for (var i = 0; i < _bytes.length; i += 1) buffer.put(_bytes[i], 8); };
+    return _this;
+  };
+
+  return qrcode;
+}();
+
+// ===========================================================================
+// UTF-8 multibyte support (needed for non-ASCII URL parameters)
+// ===========================================================================
+
+qrcode.stringToBytesFuncs['UTF-8'] = function(s) {
+  var utf8 = [];
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i);
+    if (c < 0x80) utf8.push(c);
+    else if (c < 0x800) utf8.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+    else if (c < 0xd800 || c >= 0xe000) utf8.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+    else { i++; c = 0x10000 + (((c & 0x3ff) << 10) | (s.charCodeAt(i) & 0x3ff)); utf8.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 0x3f), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f)); }
+  }
+  return utf8;
+};
+
+// Added for the page builder: expose the production library (above, unchanged) as an ES module.
+
+
+window.qrcode = qrcode;
+</script>
+<script>// GAME SOUND — ES5. Game-show cues synthesized with Web Audio: no files, no network.
+// Silent no-ops where Web Audio is missing. Starts on the first key press (unlock()).
+(function () {
+  "use strict";
+
+  var Ctx = window.AudioContext || window.webkitAudioContext;
+  var ctx = null, master = null, noiseBuf = null;
+  var enabled = !!Ctx && (window.SITE_CONFIG || {}).sound !== false;
+
+  function init() {
+    if (ctx || !enabled) return ctx;
+    try { ctx = new Ctx(); } catch (e) { enabled = false; return null; }
+    master = ctx.createGain();
+    master.gain.value = 0.5;
+    var lim = ctx.createDynamicsCompressor ? ctx.createDynamicsCompressor() : null;
+    if (lim) {
+      lim.threshold.value = -14; lim.knee.value = 10; lim.ratio.value = 6;
+      lim.attack.value = 0.003; lim.release.value = 0.25;
+      master.connect(lim); lim.connect(ctx.destination);
+    } else {
+      master.connect(ctx.destination);
+    }
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    var d = noiseBuf.getChannelData(0);
+    for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return ctx;
+  }
+
+  function unlock() {
+    if (!init()) return;
+    try {
+      if (ctx.state === "suspended" && ctx.resume) {
+        var p = ctx.resume();
+        if (p && p.catch) p.catch(function () {});
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function ready() { return !!ctx && ctx.state !== "closed"; }
+
+  function env(param, t, pts) {
+    param.setValueAtTime(Math.max(0.0001, pts[0][1]), t + pts[0][0]);
+    for (var i = 1; i < pts.length; i++) param.exponentialRampToValueAtTime(Math.max(0.0001, pts[i][1]), t + pts[i][0]);
+  }
+
+  function tone(type, freq, t, dur, vol, freqEnd) {
+    var o = ctx.createOscillator();
+    o.type = type;
+    var g = ctx.createGain();
+    o.connect(g); g.connect(master);
+    if (freqEnd) env(o.frequency, t, [[0, freq], [dur, freqEnd]]);
+    else o.frequency.setValueAtTime(freq, t);
+    env(g.gain, t, [[0, 0.0001], [0.012, vol], [dur, 0.0001]]);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+
+  function noise(t, dur, out) {
+    var s = ctx.createBufferSource();
+    s.buffer = noiseBuf;
+    s.connect(out);
+    s.start(t, Math.random() * 0.5, dur);
+  }
+
+  function safe(fn) {
+    return function () {
+      if (!ready()) return;
+      try { fn.apply(null, arguments); } catch (e) { /* never break the remote */ }
+    };
+  }
+
+  var api = {
+    unlock: unlock,
+    start: safe(function () {
+      var t = ctx.currentTime + 0.02, n = [392, 523, 659, 784];
+      for (var i = 0; i < n.length; i++) tone("triangle", n[i], t + i * 0.09, 0.3, 0.22);
+    }),
+    tick: safe(function (urgent) {
+      tone("sine", urgent ? 1320 : 990, ctx.currentTime + 0.01, 0.06, urgent ? 0.16 : 0.08);
+    }),
+    ding: safe(function () {
+      var t = ctx.currentTime + 0.01;
+      tone("sine", 880, t, 0.4, 0.3);
+      tone("sine", 1318, t + 0.13, 0.6, 0.3);
+      tone("triangle", 1760, t + 0.13, 0.4, 0.08);
+    }),
+    buzz: safe(function () {
+      var t = ctx.currentTime + 0.01;
+      var lp = ctx.createBiquadFilter();
+      lp.type = "lowpass"; lp.frequency.value = 900; lp.connect(master);
+      for (var i = 0; i < 2; i++) {
+        var o = ctx.createOscillator();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(i ? 147 : 139, t);
+        var g = ctx.createGain();
+        o.connect(g); g.connect(lp);
+        env(g.gain, t, [[0, 0.0001], [0.02, 0.16], [0.45, 0.12], [0.6, 0.0001]]);
+        o.start(t); o.stop(t + 0.65);
+      }
+    }),
+    // The studio audience: a swell of "ooooh" voices over breathy noise.
+    gasp: safe(function () {
+      var t = ctx.currentTime + 0.02;
+      var bp = ctx.createBiquadFilter();
+      bp.type = "bandpass"; bp.frequency.value = 700; bp.Q.value = 0.9;
+      var ng = ctx.createGain();
+      bp.connect(ng); ng.connect(master);
+      env(ng.gain, t, [[0, 0.0001], [0.25, 0.22], [0.9, 0.12], [1.5, 0.0001]]);
+      noise(t, 1.5, bp);
+      var lp = ctx.createBiquadFilter();
+      lp.type = "lowpass"; lp.frequency.value = 700; lp.connect(master);
+      for (var i = 0; i < 6; i++) {
+        var o = ctx.createOscillator();
+        o.type = "sawtooth";
+        var f = 170 + Math.random() * 170;
+        env(o.frequency, t, [[0, f], [0.35, f * 1.18], [1.4, f * 0.82]]);
+        var g = ctx.createGain();
+        o.connect(g); g.connect(lp);
+        env(g.gain, t, [[0, 0.0001], [0.3, 0.05], [1.0, 0.03], [1.5, 0.0001]]);
+        o.start(t); o.stop(t + 1.55);
+      }
+    }),
+    fanfare: safe(function () {
+      var t = ctx.currentTime + 0.02, n = [523, 659, 784, 1047, 784, 1047];
+      for (var i = 0; i < n.length; i++) tone("triangle", n[i], t + i * 0.12, i === n.length - 1 ? 0.7 : 0.22, 0.24);
+    }),
+    applause: safe(function () {
+      var t = ctx.currentTime + 0.1;
+      var hp = ctx.createBiquadFilter();
+      hp.type = "bandpass"; hp.frequency.value = 2200; hp.Q.value = 0.7;
+      hp.connect(master);
+      for (var i = 0; i < 140; i++) {
+        var pt = t + Math.random() * 2.4;
+        var fade = 1 - (pt - t) / 2.6;
+        var g = ctx.createGain();
+        g.connect(hp);
+        env(g.gain, pt, [[0, 0.0001], [0.003, (0.15 + Math.random() * 0.2) * fade], [0.03, 0.0001]]);
+        noise(pt, 0.04, g);
+      }
+    })
+  };
+
+  window.GameSound = api;
+})();
+</script>
+<script>// TV-BOOT — ES5. Remote keys, exit button and reveal for an exported page.
+// Lifted from the Kalshi TV microsite (main: js/app.js "Keys" + "Fonts"), with
+// the Kalshi market, mock and debug code removed. Needs tv-bridge.js first.
+(function () {
+  "use strict";
+
+  // ---------- Keys ----------
+  var lastKey = { code: null, t: 0 };
+  function onKeyDown(evt) {
+    var e = evt || window.event;
+    var code = e.keyCode;
+    var now = Date.now();
+    // Some TVs double-dispatch keydown+keypress (see production _template_init.js).
+    if (code === lastKey.code && now - lastKey.t < 150) return;
+    lastKey = { code: code, t: now };
+
+    var name = window.TvBridge.keyName(code);
+    var exitBtn = document.getElementById("exitButton");
+
+    switch (name) {
+      case "RETURN": window.TvBridge.closeMicrosite("REMOTE_RETURN_BUTTON"); break;
+      case "EXIT":   window.TvBridge.closeMicrosite("REMOTE_EXIT_BUTTON"); break;
+      case "ENTER":
+        if (exitBtn && exitBtn.className.indexOf("selected") !== -1) window.TvBridge.closeMicrosite("PAGE_EXIT_BUTTON");
+        break;
+      case "UP": case "RIGHT": if (exitBtn) exitBtn.className = "selected"; break;
+      case "DOWN": case "LEFT": if (exitBtn) exitBtn.className = ""; break;
+      case "RED": window.location.reload(); break;
+      default: return;
+    }
+    if (e.preventDefault) e.preventDefault();
+  }
+
+  // ---------- Fonts ----------
+  // document.fonts is missing on older Tizen; cap the wait so a slow/blocked
+  // font never holds the screen back.
+  function whenFontsReady(fn) {
+    var done = false;
+    function once() { if (!done) { done = true; fn(); } }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(once);
+    else once();
+    setTimeout(once, 1500);
+  }
+
+  // ---------- Fit check ----------
+  // Tell the editor's Preview how much of the page falls below the 1080px screen.
+  // Only when Preview loads the file with #tv-preview=<editor origin>: on a TV this never
+  // runs, so the ad container gets no messages beyond the ones production already sends.
+  // The message goes only to that origin, never "*".
+  function previewOrigin() {
+    var m = /^#tv-preview=(https?:\/\/[^\s#\/]+)$/.exec(window.location.hash);
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+
+  function reportFit() {
+    var origin = previewOrigin();
+    if (!origin || window.parent === window) return;
+    var screenEl = document.querySelector("[data-tv-screen]");
+    if (!screenEl) return;
+    var bottom = 0, off = [];
+    var blocks = screenEl.querySelectorAll(".block-children > *");
+    for (var i = 0; i < blocks.length; i++) {
+      // Page blocks below the first screen are scrolled to by the page timeline, not cut off.
+      if (blocks[i].closest && blocks[i].closest(".page-block")) continue;
+      var r = blocks[i].getBoundingClientRect();
+      // Rects are in screen pixels after tv-bridge's scale; convert back to 1080p units.
+      var s = window.TvBridge.getScale() || 1;
+      var b = r.bottom / s;
+      if (b > bottom) bottom = b;
+      if (b > 1080 + 1) off.push((blocks[i].innerText || "").split("\n")[0].slice(0, 40) || "(block)");
+    }
+    try {
+      window.parent.postMessage(JSON.stringify({ tvFit: { overflowPx: Math.max(0, Math.round(bottom - 1080)), offScreen: off } }), origin);
+    } catch (e) { /* ignore */ }
+  }
+
+  // new Event() works on Chromium 56; the fallback is for older Orsay browsers.
+  function createEvent(name) {
+    try { return new Event(name); } catch (e) {
+      var evt = document.createEvent("Event");
+      evt.initEvent(name, false, false);
+      return evt;
+    }
+  }
+
+  function boot() {
+    document.addEventListener("keydown", onKeyDown);
+    var exitBtn = document.getElementById("exitButton");
+    if (exitBtn) exitBtn.onclick = function () { window.TvBridge.closeMicrosite("PAGE_EXIT_BUTTON"); };
+
+    // Reveal once the page has rendered (set by the page bundle) and fonts are in.
+    var reveal = function () {
+      whenFontsReady(function () {
+        var el = document.querySelector(".microsite");
+        if (el) el.className += " ready";
+        // Starts the Page timeline (player.tsx), so page 1 gets its full time on screen.
+        window.__pageRevealed = true;
+        window.dispatchEvent(createEvent("page-revealed"));
+        reportFit();
+      });
+    };
+    if (window.__pageRendered) reveal();
+    else window.addEventListener("page-rendered", reveal);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
+<script>// DEDUCTIBLE OR NOT? — ES5, no dependencies. Chromium 56 (Tizen 4) and up.
+// Needs tv-bridge.js and tv-boot.js loaded first.
+(function () {
+  "use strict";
+
+  var CONFIG = window.SITE_CONFIG || {};
+  var ROUNDS = CONFIG.rounds || 5;
+  var Q_MS = CONFIG.questionMs || 8000;
+  var REVEAL_MS = CONFIG.revealMs || 6500;
+  var noop = function () {};
+  var Sound = window.GameSound || { unlock: noop, start: noop, tick: noop, ding: noop, buzz: noop, gasp: noop, fanfare: noop, applause: noop };
+  var $ = function (id) { return document.getElementById(id); };
+  var now = function () { return (window.performance && performance.now) ? performance.now() : Date.now(); };
+  var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (fn) { return setTimeout(function () { fn(now()); }, 16); };
+
+  function hasClass(el, c) { return (" " + (el.getAttribute("class") || "") + " ").indexOf(" " + c + " ") >= 0; }
+  function addClass(el, c) { if (!hasClass(el, c)) el.setAttribute("class", ((el.getAttribute("class") || "") + " " + c).replace(/^\s+/, "")); }
+  function removeClass(el, c) { el.setAttribute("class", (" " + (el.getAttribute("class") || "") + " ").replace(" " + c + " ", " ").replace(/^\s+|\s+$/g, "")); }
+  function toggleClass(el, c, on) { if (on) addClass(el, c); else removeClass(el, c); }
+  function restartClass(el, c) { removeClass(el, c); void el.offsetWidth; addClass(el, c); }
+  function setTransform(el, v) { el.style.webkitTransform = v; el.style.transform = v; }
+
+  // ---------------------------------------------------------------------------
+  // Question pool. Every line is hedged and MUST be reviewed by the tax/legal team.
+  // yes = the answer we score as "Deductible"; surprise = the studio audience gasps.
+  // ---------------------------------------------------------------------------
+  var POOL = [
+    { id: "guarddog", label: "guard dog", q: "Your guard dog?", yes: true, surprise: true,
+      verdict: "Sometimes.", why: "A guard animal that protects a business may count as a business expense." },
+    { id: "moving", label: "moving costs", q: "Moving for a new job?", yes: false, surprise: true,
+      verdict: "Mostly no.", why: "Since 2018, moving costs generally aren't deductible, except for some active-duty military." },
+    { id: "daycamp", label: "day camp", q: "Your kid's summer day camp?", yes: true, surprise: true,
+      verdict: "It can count.", why: "Not a deduction, but day camp may qualify for the child and dependent care credit." },
+    { id: "gym", label: "gym membership", q: "Your gym membership?", yes: false,
+      verdict: "Usually no.", why: "In rare cases, a program a doctor prescribes for a specific condition may count as medical." },
+    { id: "teacher", label: "classroom supplies", q: "A teacher buying classroom supplies?", yes: true,
+      verdict: "Yes, it can.", why: "Eligible educators may deduct some classroom costs, up to a set limit." },
+    { id: "mileage", label: "volunteer mileage", q: "Mileage driving to volunteer?", yes: true, surprise: true,
+      verdict: "Yes, it can.", why: "Miles driven for a qualified charity may count at the charitable mileage rate if you itemize." },
+    { id: "commute", label: "commute", q: "Your daily commute to work?", yes: false,
+      verdict: "Usually no.", why: "Driving between home and your regular workplace generally doesn't count." },
+    { id: "vet", label: "vet bills", q: "Your family pet's vet bills?", yes: false,
+      verdict: "Usually no.", why: "A family pet's costs generally don't count. A service animal can be a different story." },
+    { id: "salestax", label: "sales tax", q: "Sales tax you paid this year?", yes: true,
+      verdict: "It can.", why: "If you itemize, you may deduct state and local sales tax instead of income tax, within limits." },
+    { id: "studentloan", label: "student loan interest", q: "Interest on your student loans?", yes: true,
+      verdict: "Often, yes.", why: "Student loan interest may be deductible up to a limit, depending on your income." }
+  ];
+
+  var TITLES = ["Tax rookie", "Tax rookie", "Deduction detective", "Deduction detective", "Tax pro in training", "Certified write-off wizard"];
+
+  // ---------------------------------------------------------------------------
+  // Elements
+  // ---------------------------------------------------------------------------
+  var exitBtn = $("exitButton");
+  var screens = { intro: $("sIntro"), question: $("sQuestion"), score: $("sScore") };
+  var qCard = $("qCard"), qFace = $("qFace"), qText = $("qText"), qLabel = $("qLabel"), qDots = $("qDots");
+  var rResult = $("rResult"), rIco = $("rIco"), rResultText = $("rResultText"), rVerdict = $("rVerdict"), rWhy = $("rWhy");
+  var bubble = $("bubble"), streakEl = $("streak"), streakNum = $("streakNum");
+  var timerFill = $("timerFill"), timerNum = $("timerNum");
+  var ansYes = $("ansYes"), ansNo = $("ansNo");
+  var hint = $("hint");
+
+  function show(name) {
+    for (var k in screens) if (screens.hasOwnProperty(k)) toggleClass(screens[k], "on", k === name);
+  }
+
+  var HINTS = {
+    intro: '<span><b class="key">OK</b>Play</span><span><b class="key">&#9650;</b>Exit</span>',
+    question: '<span><b class="key">&#9664;</b>Deductible</span><span><b class="key">&#9654;</b>Nope</span><span><b class="key">&#9650;</b>Exit</span>',
+    reveal: '<span><b class="key">OK</b>Next</span><span><b class="key">&#9650;</b>Exit</span>',
+    score: '<span><b class="key">OK</b>Rematch</span><span><b class="key">&#9650;</b>Exit</span>'
+  };
+  function setHint(s) { hint.innerHTML = HINTS[s] || ""; }
+
+  // ---------------------------------------------------------------------------
+  // Marquee bulbs, spaced evenly along a rounded-rect path (fixed pool, built once).
+  // ---------------------------------------------------------------------------
+  function buildBulbs(card, w, h, inset, rr, step) {
+    var host = card.querySelector(".bulbs");
+    var x0 = inset, y0 = inset, x1 = w - inset, y1 = h - inset;
+    var W = x1 - x0 - 2 * rr, H = y1 - y0 - 2 * rr, Q = Math.PI * rr / 2;
+    var segs = [
+      { len: W, at: function (u) { return [x0 + rr + W * u, y0]; } },
+      { len: Q, at: function (u) { var a = -Math.PI / 2 + u * Math.PI / 2; return [x1 - rr + rr * Math.cos(a), y0 + rr + rr * Math.sin(a)]; } },
+      { len: H, at: function (u) { return [x1, y0 + rr + H * u]; } },
+      { len: Q, at: function (u) { var a = u * Math.PI / 2; return [x1 - rr + rr * Math.cos(a), y1 - rr + rr * Math.sin(a)]; } },
+      { len: W, at: function (u) { return [x1 - rr - W * u, y1]; } },
+      { len: Q, at: function (u) { var a = Math.PI / 2 + u * Math.PI / 2; return [x0 + rr + rr * Math.cos(a), y1 - rr + rr * Math.sin(a)]; } },
+      { len: H, at: function (u) { return [x0, y1 - rr - H * u]; } },
+      { len: Q, at: function (u) { var a = Math.PI + u * Math.PI / 2; return [x0 + rr + rr * Math.cos(a), y0 + rr + rr * Math.sin(a)]; } }
+    ];
+    var total = 0, i;
+    for (i = 0; i < segs.length; i++) total += segs[i].len;
+    var n = Math.round(total / step);
+    for (i = 0; i < n; i++) {
+      var s = total * i / n, k = 0;
+      while (k < segs.length - 1 && s > segs[k].len) { s -= segs[k].len; k++; }
+      var p = segs[k].at(Math.min(1, s / segs[k].len));
+      var b = document.createElement("div");
+      b.className = "bulb";
+      b.style.left = p[0].toFixed(1) + "px";
+      b.style.top = p[1].toFixed(1) + "px";
+      var d = (-(i % 3) * 0.4).toFixed(2) + "s";
+      b.style.webkitAnimationDelay = d;
+      b.style.animationDelay = d;
+      host.appendChild(b);
+    }
+  }
+  buildBulbs($("introCard"), 1320, 590, 24, 34, 58);
+  buildBulbs(qCard, 1440, 410, 24, 34, 58);
+
+  // ---------------------------------------------------------------------------
+  // Confetti: fixed pool, re-triggered by class.
+  // ---------------------------------------------------------------------------
+  var CF_COLORS = ["#0566FF", "#034CD1", "#1E8A3E", "#9CC2FF", "#5D686F", "#0566FF"];
+  var confetti = [];
+  (function () {
+    var host = $("confetti");
+    for (var i = 0; i < 80; i++) {
+      var c = document.createElement("div");
+      c.className = "cf";
+      host.appendChild(c);
+      confetti.push(c);
+    }
+  })();
+  function burstConfetti() {
+    var names = ["fallA", "fallB", "fallC"];
+    for (var i = 0; i < confetti.length; i++) {
+      var c = confetti[i];
+      removeClass(c, "go");
+      c.style.left = Math.round(Math.random() * 1900) + "px";
+      c.style.background = CF_COLORS[i % CF_COLORS.length];
+      var dur = (2.6 + Math.random() * 1.8).toFixed(2) + "s";
+      var del = (Math.random() * 1.2).toFixed(2) + "s";
+      var nm = names[i % 3];
+      c.style.webkitAnimationName = nm; c.style.animationName = nm;
+      c.style.webkitAnimationDuration = dur; c.style.animationDuration = dur;
+      c.style.webkitAnimationDelay = del; c.style.animationDelay = del;
+    }
+    void confetti[0].offsetWidth;
+    for (var j = 0; j < confetti.length; j++) addClass(confetti[j], "go");
+  }
+
+  // ---------------------------------------------------------------------------
+  // QR: target from ?short_target_url / ?qr / ?target_url, else config, plus score payload.
+  // ---------------------------------------------------------------------------
+  function qrBase() {
+    var params = (window.TvBridge && window.TvBridge.params) || {};
+    var names = ["short_target_url", "qr", "target_url"];
+    for (var i = 0; i < names.length; i++) {
+      var v = params[names[i]];
+      if (v && /^https?:\/\//i.test(v)) return v;
+    }
+    return CONFIG.qrUrl || "https://turbotax.intuit.com/";
+  }
+  function drawQr(canvas, text) {
+    if (!window.qrcode || !canvas.getContext) return;
+    var qr = window.qrcode(0, "M");
+    qr.addData(text);
+    qr.make();
+    var n = qr.getModuleCount();
+    var px = 520;
+    canvas.width = px; canvas.height = px;
+    var ctx = canvas.getContext("2d");
+    var mod = px / n;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, px, px);
+    ctx.fillStyle = "#21262A";
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        if (!qr.isDark(r, c)) continue;
+        var x = Math.round(c * mod), y = Math.round(r * mod);
+        ctx.fillRect(x, y, Math.round((c + 1) * mod) - x, Math.round((r + 1) * mod) - y);
+      }
+    }
+    canvas.setAttribute("data-url", text);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Game state
+  // ---------------------------------------------------------------------------
+  var state = "intro";
+  var round = [], idx = 0, results = [], streak = 0, lastIds = [];
+  var qStart = 0, lastSec = -1, revealTimer = null, bubbleTimer = null;
+
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  // Prefer questions the room didn't just see, so a rematch stays fresh.
+  function pickRound() {
+    var fresh = [], seen = [];
+    for (var i = 0; i < POOL.length; i++) (lastIds.indexOf(POOL[i].id) < 0 ? fresh : seen).push(POOL[i]);
+    var all = shuffle(fresh).concat(shuffle(seen)).slice(0, ROUNDS);
+    lastIds = [];
+    for (var k = 0; k < all.length; k++) lastIds.push(all[k].id);
+    return all;
+  }
+
+  function renderDots() {
+    var html = "";
+    for (var i = 0; i < ROUNDS; i++) {
+      var cls = "dot";
+      if (i < results.length) cls += results[i].correct ? " ok ico-check" : " miss ico-x";
+      else if (i === idx) cls += " cur";
+      html += '<span class="' + cls + '"></span>';
+    }
+    qDots.innerHTML = html;
+  }
+
+  function setStreak(n, bump) {
+    streakNum.innerHTML = String(n);
+    if (bump) restartClass(streakEl, "bump");
+  }
+
+  function newGame() {
+    round = pickRound();
+    idx = 0; results = []; streak = 0;
+    setStreak(0, false);
+    showQuestion();
+  }
+
+  function showQuestion() {
+    clearTimeout(revealTimer); clearTimeout(bubbleTimer);
+    state = "question";
+    var q = round[idx];
+    qText.innerHTML = q.q.replace(/'/g, "&#8217;");
+    qLabel.innerHTML = "Question " + (idx + 1) + " of " + ROUNDS;
+    renderDots();
+    removeClass(qCard, "revealed"); removeClass(qCard, "flash");
+    removeClass(screens.question, "revealing");
+    removeClass(bubble, "on");
+    ansYes.className = "answer ans-yes";
+    ansNo.className = "answer ans-no";
+    setTransform(timerFill, "scaleX(1)");
+    timerNum.innerHTML = String(Math.round(Q_MS / 1000));
+    removeClass(timerNum, "urgent");
+    lastSec = Math.round(Q_MS / 1000);
+    restartClass(qFace, "pop");
+    show("question");
+    setHint("question");
+    qStart = now();
+  }
+
+  function answer(choice) {
+    if (state !== "question") return;
+    state = "reveal";
+    var q = round[idx];
+    var correct = choice !== null && choice === q.yes;
+    results.push({ q: q, correct: correct });
+    if (correct) { streak++; setStreak(streak, true); } else { streak = 0; setStreak(0, false); }
+
+    if (choice !== null) addClass(choice ? ansYes : ansNo, "picked");
+    addClass(q.yes ? ansYes : ansNo, "correct");
+    addClass(q.yes ? ansNo : ansYes, "dim");
+
+    rResult.className = "result" + (correct ? " good" : "");
+    rIco.className = "ico " + (correct ? "ico-check" : "ico-x");
+    rResultText.innerHTML = correct ? "You got it!" : (choice === null ? "Time&#8217;s up!" : "Not quite.");
+    rVerdict.innerHTML = q.verdict;
+    rWhy.innerHTML = q.why.replace(/'/g, "&#8217;");
+    addClass(qCard, "revealed");
+    addClass(screens.question, "revealing");
+    if (correct) addClass(qCard, "flash");
+    renderDots();
+    setHint("reveal");
+
+    if (correct) Sound.ding(); else Sound.buzz();
+    if (q.surprise) {
+      bubbleTimer = setTimeout(function () { addClass(bubble, "on"); Sound.gasp(); }, 550);
+    }
+    revealTimer = setTimeout(next, REVEAL_MS);
+  }
+
+  function next() {
+    clearTimeout(revealTimer);
+    if (state !== "reveal") return;
+    idx++;
+    if (idx >= ROUNDS) showScore(); else showQuestion();
+  }
+
+  // "a, b & c"; long lists are capped so the line never wraps past two rows.
+  function joinLabels(a) {
+    if (a.length > 3) return a.slice(0, 2).join(", ") + " &amp; " + (a.length - 2) + " more";
+    if (a.length <= 1) return a.join("");
+    return a.slice(0, -1).join(", ") + " &amp; " + a[a.length - 1];
+  }
+
+  function showScore() {
+    clearTimeout(bubbleTimer);
+    state = "score";
+    var score = 0, missedIds = [], missedLabels = [], icons = "";
+    for (var i = 0; i < results.length; i++) {
+      if (results[i].correct) score++;
+      else { missedIds.push(results[i].q.id); missedLabels.push(results[i].q.label); }
+      icons += '<span class="ico ' + (results[i].correct ? "ico-check" : "ico-x") + '"></span>';
+    }
+    $("scoreNum").innerHTML = String(score);
+    $("scoreTitle").innerHTML = TITLES[Math.min(score, TITLES.length - 1)] + "!";
+    $("scoreIcons").innerHTML = icons;
+    $("scoreMissed").innerHTML = missedLabels.length
+      ? "You missed: <b>" + joinLabels(missedLabels) + "</b>."
+      : "A perfect round. Nothing slipped past you.";
+
+    var base = qrBase();
+    var url = base + (base.indexOf("?") >= 0 ? "&" : "?") + "score=" + score + (missedIds.length ? "&missed=" + missedIds.join(",") : "");
+    drawQr($("qr"), url);
+
+    show("score");
+    setHint("score");
+    setTimeout(function () { if (state === "score") { burstConfetti(); Sound.fanfare(); Sound.applause(); } }, 350);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Timer loop (time-based; setInterval fallback if rAF is throttled).
+  // ---------------------------------------------------------------------------
+  var lastFrame = 0;
+  function step() {
+    var t = now();
+    lastFrame = t;
+    if (state !== "question") return;
+    var left = Math.max(0, Q_MS - (t - qStart));
+    setTransform(timerFill, "scaleX(" + (left / Q_MS).toFixed(4) + ")");
+    var sec = Math.ceil(left / 1000);
+    if (sec !== lastSec) {
+      lastSec = sec;
+      timerNum.innerHTML = String(sec);
+      if (sec <= 3 && sec > 0) { restartClass(timerNum, "urgent"); Sound.tick(true); }
+      else if (sec > 0) Sound.tick(false);
+    }
+    if (left <= 0) answer(null);
+  }
+  function tick() { step(); raf(tick); }
+  setInterval(function () { if (now() - lastFrame > 120) step(); }, 100);
+  raf(tick);
+
+  // ---------------------------------------------------------------------------
+  // Remote. LEFT/RIGHT answer while a question is up (ignored otherwise, so a stray
+  // RIGHT never parks focus on Exit); OK plays / next / rematch.
+  // UP/DOWN stay with tv-boot (Exit button); RETURN/EXIT/RED are never taken.
+  // ---------------------------------------------------------------------------
+  function exitSelected() { return !!exitBtn && (" " + exitBtn.className + " ").indexOf(" selected ") >= 0; }
+
+  function onKey(name) {
+    Sound.unlock();
+    if (name === "ENTER") {
+      if (exitSelected()) return false; // let tv-boot close via the Exit button
+      if (state === "intro") { Sound.start(); newGame(); }
+      else if (state === "reveal") next();
+      else if (state === "score") { Sound.start(); newGame(); }
+      return true;
+    }
+    if (name === "LEFT" || name === "RIGHT") {
+      if (exitBtn) exitBtn.className = "";
+      if (state === "question") answer(name === "LEFT");
+      return true;
+    }
+    return false;
+  }
+
+  var lastCode = null, lastAt = 0;
+  function stop(e) {
+    if (e.preventDefault) e.preventDefault();
+    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+    if (e.stopPropagation) e.stopPropagation();
+  }
+  window.addEventListener("keydown", function (evt) {
+    var e = evt || window.event;
+    var name = window.TvBridge && window.TvBridge.keyName ? window.TvBridge.keyName(e.keyCode) : null;
+    if (name !== "ENTER" && name !== "LEFT" && name !== "RIGHT") {
+      if (name) Sound.unlock();
+      return; // RETURN, EXIT, RED, UP, DOWN: tv-boot handles them
+    }
+    var t = now();
+    if (e.keyCode === lastCode && t - lastAt < 150) { if (!(name === "ENTER" && exitSelected())) stop(e); return; }
+    lastCode = e.keyCode; lastAt = t;
+    if (onKey(name)) stop(e);
+  }, true);
+
+  // ---------------------------------------------------------------------------
+  // Reveal
+  // ---------------------------------------------------------------------------
+  setHint("intro");
+  window.__gameState = function () { return state; };
+  window.__pageRendered = true;
+  try { window.dispatchEvent(new Event("page-rendered")); } catch (e) {
+    var ev = document.createEvent("Event"); ev.initEvent("page-rendered", false, false); window.dispatchEvent(ev);
+  }
+})();
+</script>
+</body>
+</html>

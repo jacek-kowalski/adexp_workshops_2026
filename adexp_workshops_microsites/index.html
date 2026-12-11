@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ad Experiences – TV Microsite Catalog</title>
+<style>
+  :root { --bg:#0b0d12; --card:#161a22; --line:#262c38; --text:#e9edf3; --muted:#8b95a7; --accent:#4c8dff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:rgba(11,13,18,.92); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); padding:20px 32px 14px; }
+  h1 { margin:0 0 4px; font-size:22px; font-weight:650; }
+  .sub { color:var(--muted); font-size:14px; margin-bottom:14px; }
+  .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  input[type=search] { background:var(--card); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:8px 12px; font-size:14px; width:240px; }
+  .chip { background:var(--card); border:1px solid var(--line); color:var(--text); border-radius:999px; padding:7px 14px; font-size:13px; cursor:pointer; }
+  .chip.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .chip span { opacity:.65; margin-left:4px; }
+  main { padding:8px 32px 60px; }
+  section h2 { font-size:18px; margin:28px 0 14px; font-weight:600; }
+  section h2 span { color:var(--muted); font-weight:400; font-size:14px; margin-left:6px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; cursor:pointer; transition:transform .15s, border-color .15s; }
+  .card:hover, .card:focus-visible { transform:translateY(-3px); border-color:var(--accent); outline:none; }
+  .thumb { aspect-ratio:16/9; background:#000 center/cover no-repeat; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:13px; }
+  .meta { padding:12px 14px; }
+  .meta .t { font-size:14px; font-weight:550; line-height:1.35; }
+  .meta .links { margin-top:8px; display:flex; gap:12px; font-size:12px; }
+  .meta a { color:var(--accent); text-decoration:none; }
+  .meta a:hover { text-decoration:underline; }
+  .empty { color:var(--muted); padding:40px 0; }
+  /* Viewer */
+  #viewer { position:fixed; inset:0; z-index:10; background:#000; display:none; flex-direction:column; }
+  #viewer.open { display:flex; }
+  .vbar { display:flex; align-items:center; gap:14px; padding:10px 18px; background:#11141b; border-bottom:1px solid var(--line); font-size:14px; }
+  .vbar .vt { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .vbar .hint { color:var(--muted); font-size:12px; }
+  .vbar a, .vbar button { color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:6px; padding:6px 12px; font-size:13px; cursor:pointer; text-decoration:none; }
+  .vbar button.close { background:var(--accent); border-color:var(--accent); }
+  #stageWrap { flex:1; position:relative; overflow:hidden; }
+  #stage { position:absolute; width:1920px; height:1080px; border:0; transform-origin:top left; background:#000; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ad Experiences – Samsung TV Microsite Catalog</h1>
+  <div class="sub">Workshop POCs. Click a tile to open it in a 1920×1080 TV frame. Use arrow keys as the remote D‑pad, Enter = OK.</div>
+  <div class="bar">
+    <input type="search" id="q" placeholder="Search…">
+    <div id="chips" class="bar"></div>
+  </div>
+</header>
+<main id="list"></main>
+
+<div id="viewer">
+  <div class="vbar">
+    <div class="vt" id="vt"></div>
+    <span class="hint">← ↑ → ↓ navigate · Enter = OK</span>
+    <a id="vflow" target="_blank" rel="noopener">Full flow ↗</a>
+    <a id="vnew" target="_blank" rel="noopener">Open in new tab ↗</a>
+    <button class="close" id="vclose">✕ Close</button>
+  </div>
+  <div id="stageWrap"><iframe id="stage" allow="autoplay; fullscreen"></iframe></div>
+</div>
+
+<script>
+const DATA = [
+ {
+  "name": "Automotive",
+  "id": "automotive",
+  "items": [
+   {
+    "title": "BMW X7 Banner",
+    "url": "sites/automotive/bmw-x7-banner-hover/index.html",
+    "flow": null,
+    "thumb": "thumbs/automotive--bmw-x7-banner-hover.jpg"
+   },
+   {
+    "title": "GMC | Own the winter road",
+    "url": "sites/automotive/corvetter-zr1z-12b63f-b004-e2ec2c/index.html",
+    "flow": null,
+    "thumb": "thumbs/automotive--corvetter-zr1z-12b63f-b004-e2ec2c.jpg"
+   },
+   {
+    "title": "The Kia Sportage — Samsung TV Microsite",
+    "url": "sites/automotive/kia-sportage/index.html",
+    "flow": null,
+    "thumb": "thumbs/automotive--kia-sportage.jpg"
+   },
+   {
+    "title": "BMW. The gift that keeps going.",
+    "url": "sites/automotive/x7-christmas-gift-40ab92-b001-61d988/index.html",
+    "flow": null,
+    "thumb": "thumbs/automotive--x7-christmas-gift-40ab92-b001-61d988.jpg"
+   }
+  ]
+ },
+ {
+  "name": "CPG&Retail",
+  "id": "cpg-retail",
+  "items": [
+   {
+    "title": "Amazon Live Gift Match",
+    "url": "sites/cpg-retail/amazon-live-gift-match/index.html",
+    "flow": "sites/cpg-retail/amazon-live-gift-match/flow.html",
+    "thumb": "thumbs/cpg-retail--amazon-live-gift-match.jpg"
+   },
+   {
+    "title": "Amazon Live Holiday Gifts",
+    "url": "sites/cpg-retail/amazon-live-holiday/index.html",
+    "flow": "sites/cpg-retail/amazon-live-holiday/flow.html",
+    "thumb": "thumbs/cpg-retail--amazon-live-holiday.jpg"
+   },
+   {
+    "title": "Before After Microsite",
+    "url": "sites/cpg-retail/cpg-before-after/index.html",
+    "flow": null,
+    "thumb": "thumbs/cpg-retail--cpg-before-after.jpg"
+   },
+   {
+    "title": "Product Finder Quiz",
+    "url": "sites/cpg-retail/cpg-quiz/index.html",
+    "flow": null,
+    "thumb": "thumbs/cpg-retail--cpg-quiz.jpg"
+   },
+   {
+    "title": "Galaxy S26 Configurator",
+    "url": "sites/cpg-retail/galaxy-checkout/index.html",
+    "flow": "sites/cpg-retail/galaxy-checkout/flow.html",
+    "thumb": "thumbs/cpg-retail--galaxy-checkout.jpg"
+   },
+   {
+    "title": "Retail Category Template",
+    "url": "sites/cpg-retail/retail-category-template/index.html",
+    "flow": null,
+    "thumb": "thumbs/cpg-retail--retail-category-template.jpg"
+   }
+  ]
+ },
+ {
+  "name": "Finance",
+  "id": "finance",
+  "items": [
+   {
+    "title": "Pepsi Holiday",
+    "url": "sites/finance/christmas-theme/index.html",
+    "flow": null,
+    "thumb": "thumbs/finance--christmas-theme.jpg"
+   },
+   {
+    "title": "Deductible or not? | TurboTax",
+    "url": "sites/finance/deductible-or-not/index.html",
+    "flow": null,
+    "thumb": "thumbs/finance--deductible-or-not.jpg"
+   },
+   {
+    "title": "Ford F-150 Demo Drive",
+    "url": "sites/finance/f150-demo-drive/index.html",
+    "flow": null,
+    "thumb": "thumbs/finance--f150-demo-drive.jpg"
+   },
+   {
+    "title": "Fidelity index funds: Where is your money?",
+    "url": "sites/finance/fidelity-investments/index.html",
+    "flow": null,
+    "thumb": "thumbs/finance--fidelity-investments.jpg"
+   },
+   {
+    "title": "Are you investment ready? | Fidelity",
+    "url": "sites/finance/investment-ready-game/index.html",
+    "flow": null,
+    "thumb": "thumbs/finance--investment-ready-game.jpg"
+   },
+   {
+    "title": "Pepsi Holidays",
+    "url": "sites/finance/pepsi-christmas-20266/index.html",
+    "flow": null,
+    "thumb": "thumbs/finance--pepsi-christmas-20266.jpg"
+   },
+   {
+    "title": "What's a pool party without Pepsi?",
+    "url": "sites/finance/summer-pool-party/index.html",
+    "flow": null,
+    "thumb": "thumbs/finance--summer-pool-party.jpg"
+   }
+  ]
+ },
+ {
+  "name": "Gaming",
+  "id": "gaming",
+  "items": [
+   {
+    "title": "Fortnite Infinite – Claim your reward · TV",
+    "url": "sites/gaming/fortnite-infinite-claim-your-reward-tv/index.html",
+    "flow": null,
+    "thumb": "thumbs/gaming--fortnite-infinite-claim-your-reward-tv.jpg"
+   },
+   {
+    "title": "Fortnite Infinite – Season 1 · TV",
+    "url": "sites/gaming/fortnite-infinite-season-1-tv/index.html",
+    "flow": null,
+    "thumb": "thumbs/gaming--fortnite-infinite-season-1-tv.jpg"
+   },
+   {
+    "title": "Fortnite Infinite – TV AI assistant",
+    "url": "sites/gaming/fortnite-infinite-tv-ai-assistant/index.html",
+    "flow": null,
+    "thumb": "thumbs/gaming--fortnite-infinite-tv-ai-assistant.jpg"
+   },
+   {
+    "title": "Smash the Llama – Fortnite Infinite",
+    "url": "sites/gaming/smash-the-llama-fortnite-infinite/index.html",
+    "flow": null,
+    "thumb": "thumbs/gaming--smash-the-llama-fortnite-infinite.jpg"
+   }
+  ]
+ },
+ {
+  "name": "Luxury",
+  "id": "luxury",
+  "items": [
+   {
+    "title": "Prada – Curtain Reveal Microsite",
+    "url": "sites/luxury/prada-curtain/index.html",
+    "flow": null,
+    "thumb": "thumbs/luxury--prada-curtain.jpg"
+   },
+   {
+    "title": "Prada – Going Deeper Microsite",
+    "url": "sites/luxury/prada-depth/index.html",
+    "flow": null,
+    "thumb": "thumbs/luxury--prada-depth.jpg"
+   },
+   {
+    "title": "Prada – Which Prada Are You? Quiz Microsite",
+    "url": "sites/luxury/prada-quiz/index.html",
+    "flow": null,
+    "thumb": "thumbs/luxury--prada-quiz.jpg"
+   },
+   {
+    "title": "Prada – Wheel Microsite",
+    "url": "sites/luxury/prada-wheel/index.html",
+    "flow": null,
+    "thumb": "thumbs/luxury--prada-wheel.jpg"
+   },
+   {
+    "title": "Rolex – Tile Scroll Microsite",
+    "url": "sites/luxury/tile-scroll/index.html",
+    "flow": null,
+    "thumb": "thumbs/luxury--tile-scroll.jpg"
+   },
+   {
+    "title": "Prada – Tile Scroll Microsite",
+    "url": "sites/luxury/tile-scroll-prada/index.html",
+    "flow": null,
+    "thumb": "thumbs/luxury--tile-scroll-prada.jpg"
+   },
+   {
+    "title": "Rolex – Vertical Scroll Microsite",
+    "url": "sites/luxury/vertical-scroll/index.html",
+    "flow": null,
+    "thumb": "thumbs/luxury--vertical-scroll.jpg"
+   },
+   {
+    "title": "Prada – Vertical Scroll Microsite",
+    "url": "sites/luxury/vertical-scroll-prada/index.html",
+    "flow": null,
+    "thumb": "thumbs/luxury--vertical-scroll-prada.jpg"
+   }
+  ]
+ },
+ {
+  "name": "Theatrical",
+  "id": "theatrical",
+  "items": [
+   {
+    "title": "Marquee — Events near you",
+    "url": "sites/theatrical/events-near-you/index.html",
+    "flow": null,
+    "thumb": "thumbs/theatrical--events-near-you.jpg"
+   },
+   {
+    "title": "Movie Night Roulette",
+    "url": "sites/theatrical/movie-night-roulette/index.html",
+    "flow": null,
+    "thumb": "thumbs/theatrical--movie-night-roulette.jpg"
+   },
+   {
+    "title": "The Lantern Keeper — See it from your seat",
+    "url": "sites/theatrical/theater-seat-view/index.html",
+    "flow": null,
+    "thumb": "thumbs/theatrical--theater-seat-view.jpg"
+   },
+   {
+    "title": "Cats & Dragons — Choose Your Spell",
+    "url": "sites/theatrical/wizard-spell-choice/index.html",
+    "flow": null,
+    "thumb": "thumbs/theatrical--wizard-spell-choice.jpg"
+   }
+  ]
+ },
+ {
+  "name": "Travel",
+  "id": "travel",
+  "items": [
+   {
+    "title": "Discover Italy | TV experience",
+    "url": "sites/travel/discover-italy-tv-dark/index.html",
+    "flow": null,
+    "thumb": "thumbs/travel--discover-italy-tv-dark.jpg"
+   },
+   {
+    "title": "easyJet | Where next?",
+    "url": "sites/travel/easyjet-remote-instruction-tv/index.html",
+    "flow": null,
+    "thumb": "thumbs/travel--easyjet-remote-instruction-tv.jpg"
+   },
+   {
+    "title": "Emily in Paris – Spotlight Row Prototype",
+    "url": "sites/travel/emily-in-paris-spotlight/index.html",
+    "flow": null,
+    "thumb": "thumbs/travel--emily-in-paris-spotlight.jpg"
+   },
+   {
+    "title": "Hertz | Find Your Drive",
+    "url": "sites/travel/hertz/index.html",
+    "flow": null,
+    "thumb": "thumbs/travel--hertz.jpg"
+   },
+   {
+    "title": "Marriott Bonvoy | A welcome, chosen by you",
+    "url": "sites/travel/marriott-welcome-gift-suite/index.html",
+    "flow": null,
+    "thumb": "thumbs/travel--marriott-welcome-gift-suite.jpg"
+   },
+   {
+    "title": "Wizz Air – A city break 2h from Warsaw?",
+    "url": "sites/travel/wizz-air-city-break/index.html",
+    "flow": null,
+    "thumb": "thumbs/travel--wizz-air-city-break.jpg"
+   }
+  ]
+ }
+];
+let cat = "all", q = "";
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function renderChips() {
+  const total = DATA.reduce((n, c) => n + c.items.length, 0);
+  const chips = [{id:"all", name:"All", n:total}, ...DATA.map(c => ({id:c.id, name:c.name, n:c.items.length}))];
+  $("chips").innerHTML = chips.map(c => `<button class="chip ${c.id===cat?"active":""}" data-id="${c.id}">${esc(c.name)}<span>${c.n}</span></button>`).join("");
+}
+
+function render() {
+  renderChips();
+  const ql = q.toLowerCase();
+  const html = DATA.filter(c => cat === "all" || c.id === cat).map(c => {
+    const items = c.items.filter(i => !ql || (i.title + " " + c.name + " " + i.url).toLowerCase().includes(ql));
+    if (!items.length) return "";
+    return `<section><h2>${esc(c.name)}<span>${items.length}</span></h2><div class="grid">${items.map(i => `
+      <div class="card" tabindex="0" data-url="${i.url}">
+        <div class="thumb" style="${i.thumb ? `background-image:url('${i.thumb}')` : ""}">${i.thumb ? "" : "No preview"}</div>
+        <div class="meta"><div class="t">${esc(i.title)}</div>
+          <div class="links"><a href="${i.url}" target="_blank" rel="noopener">New tab ↗</a>${i.flow ? `<a href="${i.flow}" target="_blank" rel="noopener">Full flow ↗</a>` : ""}</div>
+        </div>
+      </div>`).join("")}</div></section>`;
+  }).join("");
+  $("list").innerHTML = html || `<div class="empty">Nothing matches “${esc(q)}”.</div>`;
+}
+
+function findItem(url) { for (const c of DATA) for (const i of c.items) if (i.url === url) return i; }
+
+function openViewer(url) {
+  const i = findItem(url); if (!i) return;
+  $("vt").textContent = i.title;
+  $("vnew").href = i.url;
+  $("vflow").style.display = i.flow ? "" : "none";
+  if (i.flow) $("vflow").href = i.flow;
+  $("stage").src = i.url;
+  $("viewer").classList.add("open");
+  document.body.style.overflow = "hidden";
+  fit();
+  if (location.hash.slice(1) !== url) history.pushState(null, "", "#" + url);
+}
+
+function closeViewer() {
+  $("viewer").classList.remove("open");
+  $("stage").src = "about:blank";
+  document.body.style.overflow = "";
+  if (location.hash) history.pushState(null, "", location.pathname + location.search);
+}
+
+function fit() {
+  const w = $("stageWrap"), s = Math.min(w.clientWidth / 1920, w.clientHeight / 1080);
+  const f = $("stage");
+  f.style.transform = `scale(${s})`;
+  f.style.left = (w.clientWidth - 1920 * s) / 2 + "px";
+  f.style.top = (w.clientHeight - 1080 * s) / 2 + "px";
+}
+
+$("chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (b) { cat = b.dataset.id; render(); } });
+$("q").addEventListener("input", e => { q = e.target.value; render(); });
+$("list").addEventListener("click", e => {
+  if (e.target.closest("a")) return;
+  const c = e.target.closest(".card"); if (c) openViewer(c.dataset.url);
+});
+$("list").addEventListener("keydown", e => { const c = e.target.closest(".card"); if (c && e.key === "Enter") openViewer(c.dataset.url); });
+$("vclose").onclick = closeViewer;
+$("stage").addEventListener("load", () => $("stage").contentWindow && $("stage").focus());
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("viewer").classList.contains("open")) closeViewer(); });
+window.addEventListener("resize", fit);
+window.addEventListener("popstate", () => { const h = location.hash.slice(1); h ? openViewer(h) : closeViewer(); });
+
+render();
+if (location.hash.length > 1) openViewer(decodeURIComponent(location.hash.slice(1)));
+</script>
+</body>
+</html>

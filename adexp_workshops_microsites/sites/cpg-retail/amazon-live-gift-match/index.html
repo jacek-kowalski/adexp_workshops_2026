@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080, initial-scale=1">
+<title>Amazon Live Gift Match</title>
+<style>
+    /* ===== Reset =====
+       Fixed 1920x1080 #stage, scaled to the real screen by scaleStage().
+       Full-width gift-match micro game — intro -> 2 questions -> shuffle -> personal reveal -> QR. */
+    html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: #04110b;
+        overflow: hidden;
+        font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+    }
+    #stage {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #04110b;
+        color: #fff;
+        transform-origin: top left;
+        -webkit-transform-origin: top left;
+    }
+
+    /* ===== Backdrop layers ===== */
+    .bg { position: absolute; inset: 0; opacity: 0; overflow: hidden; -webkit-transition: opacity 1s ease; transition: opacity 1s ease; }
+    .bg.is-on { opacity: 1; }
+    .bg img {
+        position: absolute;
+        -webkit-transform: scale(1.14); transform: scale(1.14);
+        -webkit-transition: -webkit-transform 8s cubic-bezier(0.2, 0.6, 0.2, 1);
+        transition: transform 8s cubic-bezier(0.2, 0.6, 0.2, 1);
+    }
+    .bg.is-on img { -webkit-transform: scale(1); transform: scale(1); }
+    .bg-all img { left: 0; top: 0; width: 1920px; height: 1080px; -webkit-filter: brightness(0.62); filter: brightness(0.62); }
+    .bg-life img { left: -40px; top: -40px; width: 2000px; height: 1160px; object-fit: cover; -webkit-filter: blur(4px) brightness(0.5); filter: blur(4px) brightness(0.5); }
+    .bg-tone img { right: -120px; top: 40px; width: 1300px; height: auto; mix-blend-mode: multiply; -webkit-filter: blur(16px) saturate(1.3); filter: blur(16px) saturate(1.3); opacity: 0.8; }
+    #bgShade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.3) 0%, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.5) 100%); }
+
+    /* ===== Brand ===== */
+    #brand { position: absolute; left: 120px; top: 84px; width: 250px; height: auto; z-index: 4; -webkit-transition: opacity 0.8s ease 0.2s; transition: opacity 0.8s ease 0.2s; }
+    #stage.is-pre #brand { opacity: 0; }
+
+    /* ===== Game area ===== */
+    #game { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; z-index: 2; }
+
+    .scr {
+        position: absolute;
+        opacity: 0;
+        visibility: hidden;
+        -webkit-transform: translateY(24px); transform: translateY(24px);
+        -webkit-transition: opacity 0.5s ease, -webkit-transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.6s;
+        transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.6s;
+    }
+    #stage[data-screen="intro"] #scrIntro,
+    #stage[data-screen="quiz"] #scrQuiz,
+    #stage[data-screen="shuffle"] #scrShuffle,
+    #stage[data-screen="result"] #scrResult,
+    #stage[data-screen="qr"] #scrQr {
+        opacity: 1; visibility: visible; -webkit-transform: none; transform: none;
+        -webkit-transition-delay: 0.15s, 0.15s, 0s; transition-delay: 0.15s, 0.15s, 0s;
+    }
+    #stage.is-pre .scr { opacity: 0 !important; }
+
+    .chip { display: block; font-size: 26px; font-weight: 600; color: rgba(255, 255, 255, 0.78); }
+    .h-xl { margin: 18px 0 0; font-size: 88px; line-height: 1.02; font-weight: 800; letter-spacing: -2px; }
+    .h-lg { margin: 16px 0 0; font-size: 64px; line-height: 1.05; font-weight: 800; letter-spacing: -1.5px; }
+    .lead { margin: 24px 0 0; font-size: 28px; line-height: 1.4; color: rgba(255, 255, 255, 0.86); }
+
+    .btns { display: flex; gap: 18px; margin-top: 44px; }
+    .btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        height: 76px; padding: 0 32px; border-radius: 38px;
+        font-size: 25px; font-weight: 700; cursor: pointer;
+        border: 3px solid rgba(255, 255, 255, 0.55); color: #fff; box-sizing: border-box;
+        -webkit-transition: -webkit-transform 0.25s ease, background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+        transition: transform 0.25s ease, background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .btn-main { background: #ffd814; color: #0f1111; border-color: #ffd814; }
+    .btn.is-focused { -webkit-transform: scale(1.08); transform: scale(1.08); box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.9), 0 20px 40px -16px rgba(0, 0, 0, 0.7); }
+    .btn:not(.btn-main).is-focused { background: #fff; color: #0f1111; border-color: #fff; }
+
+    /* intro */
+    #scrIntro { left: 120px; top: 270px; width: 820px; }
+
+    /* quiz */
+    #scrQuiz { left: 120px; top: 230px; width: 1680px; }
+    #qStep { font-size: 24px; color: rgba(255, 255, 255, 0.75); font-weight: 600; }
+    #qStep b { color: #ffd814; }
+    #qOpts { display: flex; gap: 30px; margin-top: 64px; }
+    .opt {
+        width: 390px; height: 340px; border-radius: 28px; cursor: pointer;
+        background: rgba(255, 255, 255, 0.1);
+        -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+        box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.16);
+        display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+        -webkit-transition: -webkit-transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease, box-shadow 0.3s ease;
+        transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease, box-shadow 0.3s ease;
+    }
+    .opt.is-focused { background: #fff; color: #0f1111; -webkit-transform: translateY(-16px) scale(1.04); transform: translateY(-16px) scale(1.04); box-shadow: 0 30px 60px -24px rgba(0, 0, 0, 0.8); }
+    .opt.is-picked { -webkit-animation: pick 0.45s ease; animation: pick 0.45s ease; }
+    @-webkit-keyframes pick { 50% { -webkit-transform: translateY(-16px) scale(0.96); } }
+    @keyframes pick { 50% { transform: translateY(-16px) scale(0.96); } }
+    .opt-ico { width: 132px; height: 132px; border-radius: 50%; background: rgba(255, 255, 255, 0.14); display: flex; align-items: center; justify-content: center; }
+    .opt.is-focused .opt-ico { background: #0a7550; }
+    .opt-ico svg { width: 64px; height: 64px; }
+    .opt-label { margin-top: 30px; font-size: 34px; font-weight: 700; letter-spacing: -0.5px; }
+    .opt-sub { margin-top: 10px; font-size: 21px; opacity: 0.72; padding: 0 24px; }
+    #qDots { display: flex; gap: 12px; margin-top: 56px; }
+    #qDots span { width: 12px; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.3); -webkit-transition: width 0.4s ease, background 0.4s ease; transition: width 0.4s ease, background 0.4s ease; }
+    #qDots span.is-on { width: 40px; background: #fff; }
+
+    /* shuffle */
+    #scrShuffle { left: 120px; top: 230px; width: 1680px; }
+    #scrShuffle .lead { margin-top: 14px; }
+
+    /* result + qr text column */
+    #scrResult, #scrQr { left: 800px; top: 250px; width: 960px; }
+    #resChips { margin-top: 18px; font-size: 28px; color: rgba(255, 255, 255, 0.8); }
+    #resPrice { display: flex; align-items: flex-start; margin-top: 26px; font-weight: 500; }
+    #resPrice .cur, #resPrice .cents { font-size: 28px; margin-top: 8px; }
+    #resPrice .whole { font-size: 72px; line-height: 1; letter-spacing: -1px; }
+    #resList { margin-top: 10px; font-size: 22px; color: rgba(255, 255, 255, 0.72); min-height: 30px; }
+    #resList .deal { display: inline-block; background: #cc0c39; color: #fff; font-weight: 700; font-size: 20px; padding: 3px 10px; border-radius: 4px; margin-right: 10px; }
+    #resName { margin: 14px 0 0; font-size: 58px; line-height: 1.1; font-weight: 800; letter-spacing: -1px; }
+
+    #scrQr .qrRow { display: flex; gap: 40px; align-items: center; margin-top: 30px; }
+    .qr-box { width: 340px; height: 340px; flex: 0 0 340px; padding: 16px; box-sizing: border-box; border-radius: 22px; background: #fff; }
+    .qr-box canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+    #qrSteps { font-size: 26px; line-height: 1.45; color: rgba(255, 255, 255, 0.88); }
+    #qrSteps b { color: #fff; }
+    #qrPick { margin-top: 20px; font-size: 26px; color: rgba(255, 255, 255, 0.8); }
+    #qrPick b { color: #fff; }
+
+    /* ===== Gift cards (deck) =====
+       Card 380x540. Mystery side faces front; product side is rotated
+       180deg and shown when the card has .is-revealed. */
+    .card {
+        position: absolute; left: 0; top: 0; width: 380px; height: 540px; z-index: 1;
+        -webkit-transform-origin: 0 0; transform-origin: 0 0;
+        -webkit-perspective: 2000px; perspective: 2000px;
+        -webkit-transition: -webkit-transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+        transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+    }
+    .card.is-fast { -webkit-transition-duration: 0.3s, 0.3s; transition-duration: 0.3s, 0.3s; -webkit-transition-timing-function: cubic-bezier(0.45, 0, 0.2, 1); transition-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+    .card-inner { position: absolute; inset: 0; -webkit-transform-style: preserve-3d; transform-style: preserve-3d; -webkit-transition: -webkit-transform 0.9s cubic-bezier(0.22, 1, 0.36, 1); transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+    .card.is-revealed .card-inner { -webkit-transform: rotateY(180deg); transform: rotateY(180deg); }
+    .cface {
+        position: absolute; inset: 0; border-radius: 26px; overflow: hidden;
+        -webkit-backface-visibility: hidden; backface-visibility: hidden;
+        box-shadow: 0 40px 80px -36px rgba(0, 0, 0, 0.85);
+    }
+    .mystery { background: radial-gradient(circle at 30% 20%, #18a06c, #075a3c 70%); }
+    .rib-v { position: absolute; top: 0; bottom: 0; left: 163px; width: 54px; background: linear-gradient(90deg, #c9973a, #f4d27a 50%, #c9973a); }
+    .rib-h { position: absolute; left: 0; right: 0; top: 200px; height: 54px; background: linear-gradient(180deg, #c9973a, #f4d27a 50%, #c9973a); }
+    .bow { position: absolute; top: 150px; width: 92px; height: 64px; border-radius: 50% 50% 50% 50%; border: 16px solid #f0c865; box-sizing: border-box; }
+    .bow-l { left: 92px; -webkit-transform: rotate(-24deg); transform: rotate(-24deg); }
+    .bow-r { left: 196px; -webkit-transform: rotate(24deg); transform: rotate(24deg); }
+    .tag {
+        position: absolute; left: 50%; bottom: 52px; -webkit-transform: translateX(-50%); transform: translateX(-50%);
+        padding: 14px 28px; border-radius: 10px; background: #fff; color: #0a7550;
+        font-size: 24px; font-weight: 800; white-space: nowrap; box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.6);
+    }
+    .glint {
+        position: absolute; top: -20%; bottom: -20%; left: -70%; width: 45%;
+        background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.35) 50%, rgba(255, 255, 255, 0) 100%);
+        -webkit-transform: rotate(12deg); transform: rotate(12deg);
+        -webkit-animation: glint 3.6s ease-in-out infinite; animation: glint 3.6s ease-in-out infinite;
+    }
+    .card:nth-child(2) .glint { -webkit-animation-delay: 1.2s; animation-delay: 1.2s; }
+    .card:nth-child(3) .glint { -webkit-animation-delay: 2.4s; animation-delay: 2.4s; }
+    @-webkit-keyframes glint { 0% { left: -70%; } 45%, 100% { left: 140%; } }
+    @keyframes glint { 0% { left: -70%; } 45%, 100% { left: 140%; } }
+
+    .prod { background: #fff; color: #0f1111; -webkit-transform: rotateY(180deg); transform: rotateY(180deg); }
+    .prod .shot { position: absolute; left: 24px; right: 24px; top: 40px; height: 360px; display: flex; align-items: center; justify-content: center; }
+    .prod .shot img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .ribbon {
+        position: absolute; left: 24px; top: 22px; height: 38px; padding: 0 16px; border-radius: 19px;
+        background: #0a7550; color: #fff; display: inline-flex; align-items: center; gap: 8px;
+        font-size: 17px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase;
+    }
+    .prod .p-name { position: absolute; left: 28px; right: 28px; top: 420px; font-size: 24px; line-height: 1.3; font-weight: 500; height: 62px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .prod .p-match { position: absolute; left: 28px; bottom: 22px; font-size: 19px; font-weight: 700; color: #067d62; }
+
+    /* confetti */
+    #confetti { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; z-index: 5; }
+    .bit {
+        position: absolute; width: 14px; height: 22px; border-radius: 3px; opacity: 1;
+        -webkit-transition: -webkit-transform 1.5s cubic-bezier(0.1, 0.7, 0.3, 1), opacity 1.5s ease-in;
+        transition: transform 1.5s cubic-bezier(0.1, 0.7, 0.3, 1), opacity 1.5s ease-in;
+    }
+</style>
+</head>
+<body>
+<div id="stage" class="is-pre" data-screen="intro">
+    <div id="bgs"></div>
+    <div id="bgShade"></div>
+
+    <img id="brand" src="assets/logo-amazon-live.png" alt="Amazon Live">
+
+    <section id="game">
+        <div id="deck"></div>
+
+        <div class="scr" id="scrIntro">
+            <span class="chip" id="introChip">Holiday gift finder</span>
+            <h2 class="h-xl" id="introTitle">Which gift fits you?</h2>
+            <p class="lead">Answer two quick questions. We shuffle three wrapped gifts and show you the one that fits.</p>
+            <div class="btns">
+                <div class="btn btn-main" data-act="start">Start</div>
+                <div class="btn" data-act="surprise">Surprise me</div>
+            </div>
+        </div>
+
+        <div class="scr" id="scrQuiz">
+            <div id="qStep">Question <b id="qNum">1</b> of 2</div>
+            <h2 class="h-lg" id="qTitle">Who is the gift for?</h2>
+            <div id="qOpts"></div>
+            <div id="qDots"><span class="is-on"></span><span></span></div>
+        </div>
+
+        <div class="scr" id="scrShuffle">
+            <span class="chip">Holiday gift finder</span>
+            <h2 class="h-lg" id="shufTitle">Shuffling your gifts…</h2>
+            <p class="lead" id="shufLead">Matching the gifts to your answers.</p>
+        </div>
+
+        <div class="scr" id="scrResult">
+            <span class="chip" id="resEyebrow">Your match</span>
+            <h2 id="resName"></h2>
+            <div id="resChips"></div>
+            <div id="resPrice"></div>
+            <div id="resList"></div>
+            <div class="btns">
+                <div class="btn btn-main" data-act="get">Get this gift</div>
+                <div class="btn" data-act="again">Shuffle again</div>
+            </div>
+        </div>
+
+        <div class="scr" id="scrQr">
+            <span class="chip">Your gift</span>
+            <h2 class="h-lg">Scan to add to cart</h2>
+            <div id="qrPick"></div>
+            <div class="qrRow">
+                <div class="qr-box" id="qrBox"></div>
+                <div id="qrSteps">Open the camera on your phone and point it at the code.</div>
+            </div>
+            <div class="btns">
+                <div class="btn" data-act="back">Back</div>
+            </div>
+        </div>
+
+        <div id="confetti"></div>
+    </section>
+</div>
+
+<script>
+/**
+ * Stage scaler — copied verbatim from the ps-store variant (examples/gta_6).
+ */
+(function () {
+    'use strict';
+
+    var STAGE_W = 1920, STAGE_H = 1080;
+    var stage = document.getElementById('stage');
+
+    function scaleStage() {
+        var scale = Math.min(
+            window.innerWidth / STAGE_W,
+            window.innerHeight / STAGE_H
+        );
+        stage.style.transform = 'scale(' + scale + ')';
+        // Center the scaled stage on the viewport (a no-op when the
+        // viewport is exactly 16:9, since scale then fills it exactly).
+        stage.style.left = ((window.innerWidth - STAGE_W * scale) / 2) + 'px';
+        stage.style.top = ((window.innerHeight - STAGE_H * scale) / 2) + 'px';
+    }
+
+    scaleStage();
+    window.addEventListener('resize', scaleStage);
+})();
+</script>
+
+<script>
+/* qrcode-generator v1.4.4 (lite) | MIT License | https://github.com/kazuhikoarase/qrcode-generator */
+var qrcode=function(){var r=function(r,t){var n=r,e=f[t],o=null,u=0,a=null,i=[],v={},k=function(r,t){o=function(r){for(var t=new Array(r),n=0;n<r;n+=1){t[n]=new Array(r);for(var e=0;e<r;e+=1)t[n][e]=null}return t}(u=4*n+17),p(0,0),p(u-7,0),p(0,u-7),d(),L(),y(r,t),n>=7&&B(r),null==a&&(a=A(n,e,i)),w(a,t)},p=function(r,t){for(var n=-1;n<=7;n+=1)if(!(r+n<=-1||u<=r+n))for(var e=-1;e<=7;e+=1)t+e<=-1||u<=t+e||(o[r+n][t+e]=0<=n&&n<=6&&(0==e||6==e)||0<=e&&e<=6&&(0==n||6==n)||2<=n&&n<=4&&2<=e&&e<=4)},L=function(){for(var r=8;r<u-8;r+=1)null==o[r][6]&&(o[r][6]=r%2==0);for(var t=8;t<u-8;t+=1)null==o[6][t]&&(o[6][t]=t%2==0)},d=function(){for(var r=g.getPatternPosition(n),t=0;t<r.length;t+=1)for(var e=0;e<r.length;e+=1){var u=r[t],a=r[e];if(null==o[u][a])for(var f=-2;f<=2;f+=1)for(var i=-2;i<=2;i+=1)o[u+f][a+i]=-2==f||2==f||-2==i||2==i||0==f&&0==i}},B=function(r){for(var t=g.getBCHTypeNumber(n),e=0;e<18;e+=1){var a=!r&&1==(t>>e&1);o[Math.floor(e/3)][e%3+u-8-3]=a}for(e=0;e<18;e+=1){a=!r&&1==(t>>e&1);o[e%3+u-8-3][Math.floor(e/3)]=a}},y=function(r,t){for(var n=e<<3|t,a=g.getBCHTypeInfo(n),f=0;f<15;f+=1){var i=!r&&1==(a>>f&1);f<6?o[f][8]=i:f<8?o[f+1][8]=i:o[u-15+f][8]=i}for(f=0;f<15;f+=1){i=!r&&1==(a>>f&1);f<8?o[8][u-f-1]=i:f<9?o[8][15-f-1+1]=i:o[8][15-f-1]=i}o[u-8][8]=!r},w=function(r,t){for(var n=-1,e=u-1,a=7,f=0,i=g.getMaskFunction(t),c=u-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var h=0;h<2;h+=1)if(null==o[e][c-h]){var l=!1;f<r.length&&(l=1==(r[f]>>>a&1)),i(e,c-h)&&(l=!l),o[e][c-h]=l,-1==(a-=1)&&(f+=1,a=7)}if((e+=n)<0||u<=e){e-=n,n=-n;break}}},A=function(r,t,n){for(var e=h.getRSBlocks(r,t),o=l(),u=0;u<n.length;u+=1){var a=n[u];o.put(a.getMode(),4),o.put(a.getLength(),g.getLengthInBits(a.getMode(),r)),a.write(o)}var f=0;for(u=0;u<e.length;u+=1)f+=e[u].dataCount;if(o.getLengthInBits()>8*f)throw"code length overflow. ("+o.getLengthInBits()+">"+8*f+")";for(o.getLengthInBits()+4<=8*f&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*f||(o.put(236,8),o.getLengthInBits()>=8*f));)o.put(17,8);return function(r,t){for(var n=0,e=0,o=0,u=new Array(t.length),a=new Array(t.length),f=0;f<t.length;f+=1){var i=t[f].dataCount,h=t[f].totalCount-i;e=Math.max(e,i),o=Math.max(o,h),u[f]=new Array(i);for(var l=0;l<u[f].length;l+=1)u[f][l]=255&r.getBuffer()[l+n];n+=i;var s=g.getErrorCorrectPolynomial(h),v=c(u[f],s.getLength()-1).mod(s);for(a[f]=new Array(s.getLength()-1),l=0;l<a[f].length;l+=1){var k=l+v.getLength()-a[f].length;a[f][l]=k>=0?v.getAt(k):0}}var p=0;for(l=0;l<t.length;l+=1)p+=t[l].totalCount;var L=new Array(p),d=0;for(l=0;l<e;l+=1)for(f=0;f<t.length;f+=1)l<u[f].length&&(L[d]=u[f][l],d+=1);for(l=0;l<o;l+=1)for(f=0;f<t.length;f+=1)l<a[f].length&&(L[d]=a[f][l],d+=1);return L}(o,e)};return v.addData=function(r){i.push(s(r)),a=null},v.isDark=function(r,t){if(r<0||u<=r||t<0||u<=t)throw r+","+t;return o[r][t]},v.getModuleCount=function(){return u},v.make=function(){if(n<1){for(var r=1;r<40;r++){for(var t=h.getRSBlocks(r,e),o=l(),u=0;u<i.length;u++){var a=i[u];o.put(a.getMode(),4),o.put(a.getLength(),g.getLengthInBits(a.getMode(),r)),a.write(o)}var f=0;for(u=0;u<t.length;u++)f+=t[u].dataCount;if(o.getLengthInBits()<=8*f)break}n=r}k(!1,function(){for(var r=0,t=0,n=0;n<8;n+=1){k(!0,n);var e=g.getLostPoint(v);(0==n||r>e)&&(r=e,t=n)}return t}())},v};r.stringToBytes=(r.stringToBytesFuncs={default:function(r){for(var t=[],n=0;n<r.length;n+=1)t.push(255&r.charCodeAt(n));return t}}).default;var t,n,e,o,u,a=4,f={L:1,M:0,Q:3,H:2},g=(t=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],n=1335,e=7973,u=function(r){for(var t=0;0!=r;)t+=1,r>>>=1;return t},(o={}).getBCHTypeInfo=function(r){for(var t=r<<10;u(t)-u(n)>=0;)t^=n<<u(t)-u(n);return 21522^(r<<10|t)},o.getBCHTypeNumber=function(r){for(var t=r<<12;u(t)-u(e)>=0;)t^=e<<u(t)-u(e);return r<<12|t},o.getPatternPosition=function(r){return t[r-1]},o.getMaskFunction=function(r){switch(r){case 0:return function(r,t){return(r+t)%2==0};case 1:return function(r,t){return r%2==0};case 2:return function(r,t){return t%3==0};case 3:return function(r,t){return(r+t)%3==0};case 4:return function(r,t){return(Math.floor(r/2)+Math.floor(t/3))%2==0};case 5:return function(r,t){return r*t%2+r*t%3==0};case 6:return function(r,t){return(r*t%2+r*t%3)%2==0};case 7:return function(r,t){return(r*t%3+(r+t)%2)%2==0};default:throw"bad maskPattern:"+r}},o.getErrorCorrectPolynomial=function(r){for(var t=c([1],0),n=0;n<r;n+=1)t=t.multiply(c([1,i.gexp(n)],0));return t},o.getLengthInBits=function(r,t){if(1<=t&&t<10)return 8;if(t<27)return 16;if(t<41)return 16;throw"type:"+t},o.getLostPoint=function(r){for(var t=r.getModuleCount(),n=0,e=0;e<t;e+=1)for(var o=0;o<t;o+=1){for(var u=0,a=r.isDark(e,o),f=-1;f<=1;f+=1)if(!(e+f<0||t<=e+f))for(var g=-1;g<=1;g+=1)o+g<0||t<=o+g||0==f&&0==g||a==r.isDark(e+f,o+g)&&(u+=1);u>5&&(n+=3+u-5)}for(e=0;e<t-1;e+=1)for(o=0;o<t-1;o+=1){var i=0;r.isDark(e,o)&&(i+=1),r.isDark(e+1,o)&&(i+=1),r.isDark(e,o+1)&&(i+=1),r.isDark(e+1,o+1)&&(i+=1),0!=i&&4!=i||(n+=3)}for(e=0;e<t;e+=1)for(o=0;o<t-6;o+=1)r.isDark(e,o)&&!r.isDark(e,o+1)&&r.isDark(e,o+2)&&r.isDark(e,o+3)&&r.isDark(e,o+4)&&!r.isDark(e,o+5)&&r.isDark(e,o+6)&&(n+=40);for(o=0;o<t;o+=1)for(e=0;e<t-6;e+=1)r.isDark(e,o)&&!r.isDark(e+1,o)&&r.isDark(e+2,o)&&r.isDark(e+3,o)&&r.isDark(e+4,o)&&!r.isDark(e+5,o)&&r.isDark(e+6,o)&&(n+=40);var c=0;for(o=0;o<t;o+=1)for(e=0;e<t;e+=1)r.isDark(e,o)&&(c+=1);return n+=Math.abs(100*c/t/t-50)/5*10},o),i=function(){for(var r=new Array(256),t=new Array(256),n=0;n<8;n+=1)r[n]=1<<n;for(n=8;n<256;n+=1)r[n]=r[n-4]^r[n-5]^r[n-6]^r[n-8];for(n=0;n<255;n+=1)t[r[n]]=n;var e={glog:function(r){if(r<1)throw"glog("+r+")";return t[r]},gexp:function(t){for(;t<0;)t+=255;for(;t>=256;)t-=255;return r[t]}};return e}();function c(r,t){if(void 0===r.length)throw r.length+"/"+t;var n=function(){for(var n=0;n<r.length&&0==r[n];)n+=1;for(var e=new Array(r.length-n+t),o=0;o<r.length-n;o+=1)e[o]=r[o+n];return e}(),e={getAt:function(r){return n[r]},getLength:function(){return n.length},multiply:function(r){for(var t=new Array(e.getLength()+r.getLength()-1),n=0;n<e.getLength();n+=1)for(var o=0;o<r.getLength();o+=1)t[n+o]^=i.gexp(i.glog(e.getAt(n))+i.glog(r.getAt(o)));return c(t,0)},mod:function(r){if(e.getLength()-r.getLength()<0)return e;for(var t=i.glog(e.getAt(0))-i.glog(r.getAt(0)),n=new Array(e.getLength()),o=0;o<e.getLength();o+=1)n[o]=e.getAt(o);for(o=0;o<r.getLength();o+=1)n[o]^=i.gexp(i.glog(r.getAt(o))+t);return c(n,0).mod(r)}};return e}var h=function(){var r=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],t=function(r,t){return{totalCount:r,dataCount:t}},n={getRSBlocks:function(n,e){var o=function(t,n){switch(n){case 1:return r[4*(t-1)+0];case 0:return r[4*(t-1)+1];case 3:return r[4*(t-1)+2];case 2:return r[4*(t-1)+3]}}(n,e);if(void 0===o)throw"bad rs block @ typeNumber:"+n+"/errorCorrectionLevel:"+e;for(var u=o.length/3,a=[],f=0;f<u;f+=1)for(var g=o[3*f+0],i=o[3*f+1],c=o[3*f+2],h=0;h<g;h+=1)a.push(t(i,c));return a}};return n}(),l=function(){var r=[],t=0,n={getBuffer:function(){return r},getAt:function(t){return 1==(r[Math.floor(t/8)]>>>7-t%8&1)},put:function(r,t){for(var e=0;e<t;e+=1)n.putBit(1==(r>>>t-e-1&1))},getLengthInBits:function(){return t},putBit:function(n){var e=Math.floor(t/8);r.length<=e&&r.push(0),n&&(r[e]|=128>>>t%8),t+=1}};return n},s=function(t){var n=a,e=r.stringToBytes(t),o={getMode:function(){return n},getLength:function(){return e.length},write:function(r){for(var t=0;t<e.length;t+=1)r.put(e[t],8)}};return o};return r}();qrcode.stringToBytesFuncs["UTF-8"]=function(r){for(var t=[],n=0;n<r.length;n++){var e=r.charCodeAt(n);e<128?t.push(e):e<2048?t.push(192|e>>6,128|63&e):e<55296||e>=57344?t.push(224|e>>12,128|e>>6&63,128|63&e):(n++,e=65536+((1023&e)<<10|1023&r.charCodeAt(n)),t.push(240|e>>18,128|e>>12&63,128|e>>6&63,128|63&e))}return t};
+</script>
+
+<script>
+/**
+ * Samsung TV Microsite — Amazon Live "Gift Match" micro game
+ * Target: Tizen 10 (Chromium M130), ES5 style.
+ *
+ * Screens: intro -> quiz (2 questions) -> shuffle -> result -> qr.
+ * LEFT/RIGHT move focus inside the current screen (clamped), OK selects,
+ * RETURN goes one step back (closes the microsite from the intro).
+ * Personal touch: optional ?user_name=Karol URL param uses the viewer's
+ * name; otherwise copy says "for you". No money or odds are involved —
+ * the shuffle only decides which matching gift is shown.
+ */
+(function () {
+    'use strict';
+
+    window.$SAMSUNG = window.$SAMSUNG || {};
+
+    var KeyCodes = {
+        ENTER: [13, 29443],
+        RETURN: [10009, 88],   // 88 = X key, desktop testing
+        EXIT: [10182, 45],
+        LEFT: [37],
+        RIGHT: [39],
+        UP: [38, 29460],
+        DOWN: [40, 29461]
+    };
+
+    var isTizen = /tizen/i.test(navigator.userAgent.toLowerCase());
+    var urlParams = new URLSearchParams(window.location.search);
+    var inFlowPreview = urlParams.get('preview_flow') === '1';
+    var userName = (urlParams.get('user_name') || '').replace(/[<>&"]/g, '').substring(0, 20);
+    var DEBUG = false;
+
+    function logEvent(msg) {
+        if (DEBUG) { console.log('[GiftMatch-Microsite]', msg); }
+    }
+
+    var items = [
+        { img: 'jbl.jpg', name: 'JBL Charge Essential 3 SE Portable Speaker', price: 149.98, list: 239.98, listLabel: 'List', bg: 'tone', t1: '#4a7a99', t2: '#0b1a24', who: ['me', 'partner', 'friend'], loves: ['music', 'tech'] },
+        { img: 'instax-mini.jpg', name: 'Fujifilm Instax Mini 13 Instant Camera Bundle', price: 139.99, bg: 'tone', t1: '#a796dc', t2: '#24193f', who: ['family', 'friend', 'partner'], loves: ['photos'] },
+        { img: 'instax-square.jpg', name: 'Fujifilm INSTAX Square Link Smartphone Printer', price: 204.95, bg: 'tone', t1: '#a9b8c6', t2: '#18212b', who: ['me', 'friend'], loves: ['photos', 'tech'] },
+        { img: 'wiz.jpg', name: 'WiZ Connected RGB LED Smart Fairy Light', price: 99.99, bg: 'tone', t1: '#d0619f', t2: '#2a0d29', who: ['me', 'partner', 'family'], loves: ['cozy', 'tech'] },
+        { img: 'tree-shareconn.jpg', name: 'SHareconn 6ft Prelit Artificial Christmas Tree', price: 99.99, list: 129.99, listLabel: 'Was', bg: 'life', who: ['family', 'me'], loves: ['cozy'] },
+        { img: 'tree-alupssuc.jpg', name: 'Alupssuc 6ft Classic Spruce Artificial Tree', price: 99.99, list: 149.99, listLabel: 'List', bg: 'life', who: ['family', 'partner'], loves: ['cozy'] }
+    ];
+
+    var ICONS = {
+        me: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+        partner: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg>',
+        family: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="7" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M2.5 20c.8-3.6 3-5.5 5.5-5.5s4.7 1.9 5.5 5.5M13.5 16c.9-1.5 2.1-2.2 3.5-2.2 2.2 0 3.7 1.8 4.3 4.7"/></svg>',
+        friend: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l4-4 3 2 4-4 3 3"/><path d="M7 9l-3 7 4 3 4-3M14 7l3 9-4 3"/></svg>',
+        music: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>',
+        photos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="M8 6l1.5-2.5h5L16 6"/><circle cx="12" cy="13" r="3.6"/></svg>',
+        cozy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-2 1-3 1.6-4 .4 1.4 1.4 2 2.4 2 0-2.4-.8-4.3 0-6.5z"/><path d="M5 21h14"/></svg>',
+        tech: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>'
+    };
+
+    var QUESTIONS = [
+        { key: 'who', title: 'Who is the gift for?', opts: [
+            { v: 'me', label: 'Me', sub: 'Treat yourself' },
+            { v: 'partner', label: 'My partner', sub: 'Someone special' },
+            { v: 'family', label: 'The family', sub: 'Fun for everyone' },
+            { v: 'friend', label: 'A friend', sub: 'A gift that clicks' }
+        ] },
+        { key: 'loves', title: 'What do they love?', opts: [
+            { v: 'music', label: 'Music', sub: 'Sound everywhere' },
+            { v: 'photos', label: 'Photos', sub: 'Keep the memories' },
+            { v: 'cozy', label: 'Cozy home', sub: 'Warm winter nights' },
+            { v: 'tech', label: 'Gadgets', sub: 'New and smart' }
+        ] }
+    ];
+
+    var WHO_TEXT = { me: 'For you', partner: 'For your partner', family: 'For the family', friend: 'For a friend' };
+    var LOVES_TEXT = { music: 'Loves music', photos: 'Loves photos', cozy: 'Loves cozy nights', tech: 'Loves gadgets' };
+
+    // ── State ──
+    var stage = document.getElementById('stage');
+    var screen = 'intro';
+    var focusables = [];
+    var focusedIndex = 0;
+    var answers = {};
+    var qIndex = 0;
+    var ranking = [];
+    var rankPos = 0;
+    var surprise = false;
+    var cards = [];
+    var slotOf = [0, 1, 2];   // slotOf[cardIndex] = slot
+    var chosenCard = 1;
+    var busy = false;
+    var timers = [];
+    var layers = [];
+
+    function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+
+    // ── QR (tracking relay, same contract as the reference template) ──
+    function withPassthrough(rawUrl) {
+        try {
+            var u = new URL(rawUrl);
+            var q = new URLSearchParams(u.search);
+            ['adid', 'isTizen', 'deviceCountry', 'deviceModel', 'deviceFirmware', 'msLibraryId'].forEach(function (k) {
+                if (urlParams.has(k)) { q.set(k, urlParams.get(k)); }
+            });
+            u.search = q.toString();
+            return u.toString();
+        } catch (e) {
+            return rawUrl;
+        }
+    }
+
+    function parseAdid(adid) {
+        var parts = (adid || '').split('-');
+        return { campaignId: parts[0] || '0', flightId: parts[1] || '0', creativeId: parts[2] || '0' };
+    }
+
+    function renderQrCode(container, targetUrl) {
+        try {
+            var adidParts = parseAdid(urlParams.get('adid'));
+            var qrUrl = 'https://rtb.adgrx.com/scans?flight_id=' + adidParts.flightId +
+                '&creative_id=' + adidParts.creativeId +
+                '&target_url=' + encodeURIComponent(targetUrl);
+            var q = qrcode(0, 'L');
+            q.addData(qrUrl);
+            q.make();
+            var m = q.getModuleCount();
+            var s = 8;
+            var c = document.createElement('canvas');
+            c.width = m * s;
+            c.height = m * s;
+            var ctx = c.getContext('2d');
+            var x, y;
+            for (y = 0; y < m; y++) {
+                for (x = 0; x < m; x++) {
+                    ctx.fillStyle = q.isDark(y, x) ? '#0f1111' : '#fff';
+                    ctx.fillRect(x * s, y * s, s, s);
+                }
+            }
+            container.innerHTML = '';
+            container.appendChild(c);
+        } catch (e) {
+            logEvent('QR render failed: ' + e);
+        }
+    }
+
+    // ── Helpers ──
+    function money(v) { return '$' + v.toFixed(2); }
+    function priceHtml(v) {
+        var p = v.toFixed(2).split('.');
+        return '<span class="cur">$</span><span class="whole">' + p[0] + '</span><span class="cents">' + p[1] + '</span>';
+    }
+    function has(arr, v) { return arr.indexOf(v) >= 0; }
+
+    function setBg(i) {
+        var k;
+        for (k = 0; k < layers.length; k++) {
+            if (k === i) { layers[k].classList.add('is-on'); } else { layers[k].classList.remove('is-on'); }
+        }
+    }
+
+    // ── Focus ──
+    function collectFocusables() {
+        var scrId = { intro: 'scrIntro', quiz: 'scrQuiz', result: 'scrResult', qr: 'scrQr' }[screen];
+        var list = scrId ? document.getElementById(scrId).querySelectorAll('.btn, .opt') : [];
+        var i;
+        focusables = [];
+        for (i = 0; i < list.length; i++) { focusables.push(list[i]); }
+    }
+
+    function setFocused(i) {
+        var k;
+        focusedIndex = i;
+        for (k = 0; k < focusables.length; k++) {
+            if (k === i) { focusables[k].classList.add('is-focused'); } else { focusables[k].classList.remove('is-focused'); }
+        }
+    }
+
+    function moveFocus(delta) {
+        if (!focusables.length) { return; }
+        var next = focusedIndex + delta;
+        if (next < 0) { next = 0; }
+        if (next > focusables.length - 1) { next = focusables.length - 1; }
+        setFocused(next);
+    }
+
+    function show(name, focusAt) {
+        screen = name;
+        stage.setAttribute('data-screen', name);
+        collectFocusables();
+        setFocused(focusAt || 0);
+    }
+
+    // ── Deck ──
+    // Card slots in #game coordinates.
+    var FAN = [ { x: 1120, y: 280, r: -8 }, { x: 1240, y: 250, r: 0 }, { x: 1360, y: 280, r: 8 } ];
+    var SLOTS = [ { x: 300, y: 400 }, { x: 770, y: 400 }, { x: 1240, y: 400 } ];
+    var RESULT = { x: 200, y: 220, s: 1.2 };
+
+    function cardTransform(c, x, y, r, s) {
+        var t = 'translate3d(' + x + 'px,' + y + 'px,0) rotate(' + (r || 0) + 'deg) scale(' + (s || 1) + ')';
+        c.style.transform = t;
+        c.style.webkitTransform = t;
+    }
+
+    function deckFan() {
+        var i;
+        for (i = 0; i < cards.length; i++) {
+            cards[i].classList.remove('is-fast');
+            cards[i].style.opacity = '1';
+            cards[i].style.zIndex = i === 1 ? 2 : 1;
+            cardTransform(cards[i], FAN[i].x, FAN[i].y, FAN[i].r, 1);
+        }
+    }
+
+    function deckAway() {
+        var i;
+        for (i = 0; i < cards.length; i++) {
+            cards[i].style.opacity = '0';
+            cardTransform(cards[i], FAN[i].x + 500, FAN[i].y, FAN[i].r + 10, 0.9);
+        }
+    }
+
+    function deckSlots() {
+        var i;
+        for (i = 0; i < cards.length; i++) {
+            cards[i].style.opacity = '1';
+            cards[i].style.zIndex = 1;
+            cardTransform(cards[i], SLOTS[slotOf[i]].x, SLOTS[slotOf[i]].y, 0, 1);
+        }
+    }
+
+    function swapStep(lift) {
+        // swap two random slots; moving cards lift and tilt a little
+        var a = Math.floor(Math.random() * 3);
+        var b = (a + 1 + Math.floor(Math.random() * 2)) % 3;
+        var i, tmp;
+        tmp = slotOf[a]; slotOf[a] = slotOf[b]; slotOf[b] = tmp;
+        for (i = 0; i < cards.length; i++) {
+            cards[i].classList.add('is-fast');
+            var moving = i === a || i === b;
+            cards[i].style.zIndex = moving ? 3 : 1;
+            cardTransform(cards[i], SLOTS[slotOf[i]].x, SLOTS[slotOf[i]].y - (moving ? lift : 0), moving ? (i === a ? -6 : 6) : 0, moving ? 1.05 : 1);
+        }
+    }
+
+    function fillProduct(card, item) {
+        var chips = surprise ? 'Surprise pick' : (WHO_TEXT[answers.who] + ' · ' + LOVES_TEXT[answers.loves].toLowerCase());
+        card.querySelector('.prod').innerHTML =
+            '<div class="shot"><img src="assets/' + item.img + '" alt=""></div>' +
+            '<div class="p-name">' + item.name + '</div>' +
+            '<div class="p-match">' + chips + '</div>';
+    }
+
+    function confetti() {
+        var box = document.getElementById('confetti');
+        var colors = ['#f4d27a', '#ffffff', '#ffd814'];
+        var i, b, ang, dist;
+        box.innerHTML = '';
+        var cx = RESULT.x + 380 * RESULT.s / 2, cy = RESULT.y + 140;
+        for (i = 0; i < 24; i++) {
+            b = document.createElement('div');
+            b.className = 'bit';
+            b.style.left = cx + 'px';
+            b.style.top = cy + 'px';
+            b.style.background = colors[i % colors.length];
+            box.appendChild(b);
+        }
+        void box.offsetWidth;
+        for (i = 0; i < box.children.length; i++) {
+            b = box.children[i];
+            ang = Math.random() * Math.PI * 2;
+            dist = 160 + Math.random() * 300;
+            var t = 'translate3d(' + Math.round(Math.cos(ang) * dist) + 'px,' + Math.round(Math.sin(ang) * dist * 0.8 + 160) + 'px,0) rotate(' + Math.round(Math.random() * 720 - 360) + 'deg)';
+            b.style.transform = t;
+            b.style.webkitTransform = t;
+            b.style.opacity = '0';
+        }
+        later(function () { box.innerHTML = ''; }, 1700);
+    }
+
+    // ── Game logic ──
+    function rank() {
+        var list = [], i, sc;
+        for (i = 0; i < items.length; i++) {
+            if (surprise) { sc = Math.random(); } else {
+                sc = (has(items[i].loves, answers.loves) ? 3 : 0) + (has(items[i].who, answers.who) ? 1 : 0) + Math.random() * 0.5;
+            }
+            list.push({ i: i, s: sc });
+        }
+        list.sort(function (a, b) { return b.s - a.s; });
+        ranking = [];
+        for (i = 0; i < list.length; i++) { ranking.push(list[i].i); }
+        rankPos = 0;
+    }
+
+    function renderQuiz() {
+        var q = QUESTIONS[qIndex];
+        var html = '', i;
+        document.getElementById('qNum').textContent = qIndex + 1;
+        document.getElementById('qTitle').textContent = q.title;
+        for (i = 0; i < q.opts.length; i++) {
+            html += '<div class="opt" data-v="' + q.opts[i].v + '">' +
+                '<div class="opt-ico">' + ICONS[q.opts[i].v] + '</div>' +
+                '<div class="opt-label">' + q.opts[i].label + '</div></div>';
+        }
+        document.getElementById('qOpts').innerHTML = html;
+        var dots = document.getElementById('qDots').children;
+        for (i = 0; i < dots.length; i++) { dots[i].className = i <= qIndex ? 'is-on' : ''; }
+        show('quiz', 0);
+    }
+
+    function startQuiz() {
+        surprise = false;
+        answers = {};
+        qIndex = 0;
+        deckAway();
+        setBg(0);
+        renderQuiz();
+    }
+
+    function answer(el) {
+        var v = el.getAttribute('data-v');
+        answers[QUESTIONS[qIndex].key] = v;
+        el.classList.add('is-picked');
+        busy = true;
+        later(function () {
+            busy = false;
+            if (qIndex < QUESTIONS.length - 1) {
+                qIndex++;
+                renderQuiz();
+            } else {
+                rank();
+                runShuffle();
+            }
+        }, 450);
+    }
+
+    function runShuffle() {
+        var steps = 7, k;
+        busy = true;
+        document.getElementById('shufTitle').textContent = 'Shuffling the gifts…';
+        document.getElementById('shufLead').textContent = surprise ? 'Let the cards decide.' : 'Looking for the one that fits your answers.';
+        show('shuffle');
+        slotOf = [0, 1, 2];
+        deckSlots();
+        for (k = 0; k < steps; k++) {
+            (function (n) { later(function () { swapStep(n % 2 ? 70 : 40); }, 700 + n * 330); })(k);
+        }
+        later(function () {
+            var i;
+            for (i = 0; i < cards.length; i++) {
+                if (slotOf[i] === 1) { chosenCard = i; }
+                cards[i].classList.remove('is-fast');
+            }
+            deckSlots();
+        }, 700 + steps * 330);
+        later(reveal, 700 + steps * 330 + 450);
+    }
+
+    function reveal() {
+        var item = items[ranking[rankPos]];
+        var c = cards[chosenCard];
+        var i;
+        fillProduct(c, item);
+        for (i = 0; i < cards.length; i++) {
+            if (i !== chosenCard) {
+                cards[i].style.opacity = '0';
+                cardTransform(cards[i], SLOTS[slotOf[i]].x, SLOTS[slotOf[i]].y + 120, 0, 0.9);
+            }
+        }
+        c.style.zIndex = 3;
+        cardTransform(c, RESULT.x, RESULT.y, 0, RESULT.s);
+        later(function () {
+            c.classList.add('is-revealed');
+            setBg(ranking[rankPos] + 1);
+        }, 650);
+        later(function () {
+            confetti();
+            fillResult(item);
+            busy = false;
+            show('result', 0);
+        }, 1250);
+    }
+
+    function fillResult(item) {
+        document.getElementById('resEyebrow').textContent = userName ? userName + ', your match' : 'Your match';
+        document.getElementById('resName').textContent = item.name;
+        document.getElementById('resChips').textContent = (surprise ? 'A surprise pick' : WHO_TEXT[answers.who] + ' · ' + LOVES_TEXT[answers.loves]) +
+            (rankPos > 0 ? ' · option ' + (rankPos + 1) : '');
+        document.getElementById('resPrice').innerHTML = priceHtml(item.price);
+        var off = item.list ? Math.round((1 - item.price / item.list) * 100) : 0;
+        document.getElementById('resList').innerHTML = item.list ?
+            '<span class="deal">-' + off + '%</span>' + item.listLabel + ': <s>' + money(item.list) + '</s>' : '';
+    }
+
+    function shuffleAgain() {
+        var c = cards[chosenCard];
+        busy = true;
+        rankPos = (rankPos + 1) % ranking.length;
+        show('shuffle');
+        c.classList.remove('is-revealed');
+        later(function () { runShuffle(); }, 750);
+    }
+
+    function openQr() {
+        var item = items[ranking[rankPos]];
+        document.getElementById('qrPick').innerHTML = 'You chose <b>' + item.name + '</b> · ' + money(item.price);
+        renderQrCode(document.getElementById('qrBox'), withPassthrough('https://www.amazon.com/s?k=' + encodeURIComponent(item.name)));
+        show('qr', 0);
+    }
+
+    function restart() {
+        var i;
+        for (i = 0; i < cards.length; i++) { cards[i].classList.remove('is-revealed'); }
+        setBg(0);
+        deckFan();
+        show('intro', 0);
+    }
+
+    function act(name) {
+        if (busy) { return; }
+        if (name === 'start') { startQuiz(); }
+        else if (name === 'surprise') { surprise = true; answers = {}; rank(); runShuffle(); }
+        else if (name === 'get') { openQr(); }
+        else if (name === 'again') { shuffleAgain(); }
+        else if (name === 'restart') { restart(); }
+        else if (name === 'back') { show('result', 0); }
+    }
+
+    function activate(el) {
+        if (!el) { return; }
+        if (el.classList.contains('opt')) { answer(el); return; }
+        act(el.getAttribute('data-act'));
+    }
+
+    function goBack() {
+        if (busy) { return true; }
+        if (screen === 'qr') { show('result', 0); return true; }
+        if (screen === 'result') { restart(); return true; }
+        if (screen === 'quiz') {
+            if (qIndex > 0) { qIndex--; renderQuiz(); } else { restart(); }
+            return true;
+        }
+        return false;
+    }
+
+    // ── Build ──
+    function initDeck() {
+        var deck = document.getElementById('deck');
+        var bgs = document.getElementById('bgs');
+        var i, c, b;
+        var tag = userName ? 'For ' + userName : 'For you';
+        var tags = [tag, tag, tag];
+        for (i = 0; i < 3; i++) {
+            c = document.createElement('div');
+            c.className = 'card';
+            c.innerHTML = '<div class="card-inner">' +
+                '<div class="cface mystery"><div class="rib-v"></div><div class="rib-h"></div>' +
+                '<div class="bow bow-l"></div><div class="bow bow-r"></div>' +
+                '<div class="tag">' + tags[i] + '</div></div>' +
+                '<div class="cface prod"></div></div>';
+            deck.appendChild(c);
+            cards.push(c);
+        }
+
+        // layer 0 = banner (intro/quiz), then one per product
+        b = document.createElement('div');
+        b.className = 'bg bg-all';
+        b.innerHTML = '<img src="assets/banner.jpg" alt="">';
+        bgs.appendChild(b);
+        layers.push(b);
+        for (i = 0; i < items.length; i++) {
+            b = document.createElement('div');
+            b.className = 'bg bg-' + items[i].bg;
+            if (items[i].bg === 'tone') {
+                b.style.background = 'radial-gradient(circle at 68% 44%, ' + items[i].t1 + ', ' + items[i].t2 + ' 72%)';
+            }
+            b.innerHTML = '<img src="assets/' + items[i].img + '" alt="">';
+            bgs.appendChild(b);
+            layers.push(b);
+        }
+        setBg(0);
+
+        if (userName) {
+            document.getElementById('introTitle').textContent = userName + ', which gift fits you?';
+        }
+
+        // starting state for entrance: cards off to the right
+        for (i = 0; i < cards.length; i++) {
+            cards[i].style.opacity = '0';
+            cardTransform(cards[i], FAN[i].x + 600, FAN[i].y + 40, FAN[i].r + 14, 0.9);
+        }
+
+        // pointer support for desktop review
+        document.getElementById('game').addEventListener('click', function (e) {
+            var el = e.target;
+            while (el && el.id !== 'game' && !(el.classList && (el.classList.contains('btn') || el.classList.contains('opt')))) { el = el.parentNode; }
+            if (!el || el.id === 'game') { return; }
+            var idx = focusables.indexOf(el);
+            if (idx >= 0) { setFocused(idx); }
+            activate(el);
+        });
+    }
+
+    function revealPage() {
+        if (!stage.classList.contains('is-pre')) { return; }
+        stage.classList.remove('is-pre');
+        var i;
+        for (i = 0; i < cards.length; i++) {
+            (function (n) {
+                later(function () {
+                    cards[n].style.opacity = '1';
+                    cards[n].style.zIndex = n === 1 ? 2 : 1;
+                    cardTransform(cards[n], FAN[n].x, FAN[n].y, FAN[n].r, 1);
+                }, 450 + n * 120);
+            })(i);
+        }
+    }
+
+    function closeMicrosite(exitRoute) {
+        logEvent('Closing microsite: ' + exitRoute);
+        if (isTizen) {
+            setTimeout(function () {
+                window.parent.postMessage('{"close":""}', "*");
+            }, 1000);
+        } else if (inFlowPreview) {
+            window.parent.postMessage('{"close":""}', "*");
+        }
+    }
+
+    function onKeyDown(event) {
+        var keyCode = event.keyCode;
+
+        if (KeyCodes.EXIT.indexOf(keyCode) >= 0) {
+            closeMicrosite('remoteExitButton');
+            return;
+        }
+        if (KeyCodes.RETURN.indexOf(keyCode) >= 0) {
+            if (!goBack()) { closeMicrosite('remoteReturnButton'); }
+            return;
+        }
+        if (busy) { return; }
+        if (KeyCodes.ENTER.indexOf(keyCode) >= 0) {
+            activate(focusables[focusedIndex]);
+            return;
+        }
+        if (KeyCodes.LEFT.indexOf(keyCode) >= 0) {
+            moveFocus(-1);
+            return;
+        }
+        if (KeyCodes.RIGHT.indexOf(keyCode) >= 0) {
+            moveFocus(1);
+            return;
+        }
+    }
+
+    var loaded = false;
+    function onLoad() {
+        if (loaded) { return; }
+        loaded = true;
+        logEvent('Microsite loading. Platform: ' + (isTizen ? 'Tizen' : 'Browser'));
+
+        initDeck();
+        show('intro', 0);
+
+        if (inFlowPreview) {
+            window.addEventListener('message', function (e) {
+                if (typeof e.data === 'string' && e.data.indexOf('"reveal"') >= 0) { revealPage(); }
+            });
+            setTimeout(revealPage, 8000);
+        } else {
+            setTimeout(revealPage, 120);
+        }
+
+        if (isTizen) {
+            setTimeout(function () {
+                window.parent.postMessage('{"registerKey":"Return"}', "*");
+            }, 2000);
+        }
+    }
+
+    window.$SAMSUNG.onLoad = onLoad;
+    window.$SAMSUNG.onKeyDown = onKeyDown;
+    window.$SAMSUNG.closeMicrosite = closeMicrosite;
+
+    document.addEventListener('keydown', onKeyDown);
+
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+        onLoad();
+    } else {
+        document.addEventListener('DOMContentLoaded', onLoad);
+    }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Emily in Paris – Spotlight Row Prototype</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#0b0f14;font-family:"Helvetica Neue",Arial,sans-serif;color:#fff}
+#stage{position:absolute;width:1920px;height:1080px;left:0;top:0;transform-origin:0 0;background:#0b0f14;overflow:hidden}
+
+/* ---- Home mock ---- */
+#rail{position:absolute;left:0;top:0;width:113px;height:1080px;background:#0b1118;z-index:5}
+.ri{position:absolute;left:34px;width:44px;height:44px;border:3px solid #cfd8e0;border-radius:50%;opacity:.8}
+.ri.home{border-radius:10px;border-color:#19d3c5;background:#19d3c5;opacity:1}
+#hero{position:absolute;left:113px;top:48px;width:1807px;height:752px;overflow:hidden}
+#bg{position:absolute;inset:0;width:100%;height:100%}
+#scrim{position:absolute;inset:0;background:linear-gradient(90deg,rgba(20,10,30,.55) 0%,rgba(20,10,30,.15) 55%,rgba(20,10,30,0) 100%),linear-gradient(0deg,rgba(11,15,20,.85) 0%,rgba(11,15,20,0) 40%)}
+#adTitle{position:absolute;left:186px;top:100px;font-size:58px;font-weight:700;z-index:3;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+#adDesc{position:absolute;left:186px;top:184px;width:980px;font-size:23px;line-height:40px;z-index:3;color:#f3e9ee;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+#row{position:absolute;left:186px;top:312px;height:256px;width:1734px;z-index:3}
+.tile{position:absolute;top:0;width:456px;height:256px;border-radius:26px;overflow:hidden;transition:transform .18s,box-shadow .18s;background:#222}
+.tile svg{width:100%;height:100%;display:block}
+.tile.is-focused{transform:scale(1.07);box-shadow:0 0 0 4px #fff,0 18px 40px rgba(0,0,0,.55);z-index:4}
+.tag{position:absolute;left:22px;bottom:18px;font-size:30px;font-weight:700;letter-spacing:1px;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+#cTitle{position:absolute;left:186px;top:600px;font-size:58px;font-weight:700;z-index:3;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+#cMeta{position:absolute;left:186px;top:676px;height:48px;z-index:3;display:flex;align-items:center;font-size:25px;color:#f1e6ec}
+#badge{width:48px;height:48px;border-radius:10px;background:#e4003a;margin-right:16px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px;font-family:Georgia,serif;font-style:italic}
+#rec{position:absolute;left:186px;top:838px;font-size:24px;color:#aab4bd;z-index:3}
+.rc{position:absolute;top:888px;width:456px;height:192px;border-radius:26px}
+
+/* ---- Microsite overlay ---- */
+#ms{position:absolute;inset:0;z-index:20;display:none;background:#140a1e}
+#ms.is-open{display:block}
+#msBg{position:absolute;inset:0}
+#msBg svg{width:100%;height:100%}
+#msPanel{position:absolute;left:120px;top:150px;width:800px;z-index:2}
+#msPanel .eyebrow{font-size:24px;letter-spacing:6px;color:#ffb3c8;margin-bottom:16px}
+#msPanel h1{font-family:Georgia,serif;font-style:italic;font-size:110px;line-height:1.02;margin-bottom:28px}
+#msPanel p{font-size:30px;line-height:46px;color:#f6e9ef;margin-bottom:46px}
+.btn{display:inline-block;padding:20px 48px;border-radius:50px;background:#fff;color:#c2185b;font-size:30px;font-weight:700}
+#msHint{position:absolute;left:120px;bottom:60px;font-size:22px;color:#e9d3dc;z-index:2}
+#msQr{position:absolute;right:140px;top:300px;width:420px;height:480px;background:#fff;border-radius:28px;z-index:2;padding:30px;color:#222;text-align:center;font-size:26px;font-weight:600}
+#qrCode{width:360px;height:360px;margin-bottom:14px}
+#qrCode canvas{width:100%;height:100%;image-rendering:pixelated}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="rail">
+    <div class="ri" style="top:160px;background:#7aa0d8"></div>
+    <div class="ri" style="top:250px"></div>
+    <div class="ri" style="top:330px"></div>
+    <div class="ri" style="top:410px"></div>
+    <div class="ri" style="top:490px;border-radius:12px"></div>
+    <div class="ri home" style="top:572px"></div>
+    <div class="ri" style="top:862px;opacity:.5"></div>
+    <div class="ri" style="top:934px;opacity:.5"></div>
+  </div>
+
+  <div id="hero">
+    <!-- Background illustration: Paris at golden hour -->
+    <svg id="bg" viewBox="0 0 1807 752" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3b2a63"/><stop offset=".35" stop-color="#b8477a"/>
+          <stop offset=".65" stop-color="#ff9a8b"/><stop offset="1" stop-color="#ffd9a8"/>
+        </linearGradient>
+        <radialGradient id="sun" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#fff3c9"/><stop offset="1" stop-color="#fff3c9" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect width="1807" height="752" fill="url(#sky)"/>
+      <circle cx="1280" cy="470" r="260" fill="url(#sun)"/>
+      <g fill="#fff" opacity=".35">
+        <ellipse cx="400" cy="280" rx="220" ry="26"/><ellipse cx="560" cy="300" rx="160" ry="20"/>
+        <ellipse cx="1000" cy="200" rx="260" ry="24"/><ellipse cx="1500" cy="260" rx="200" ry="22"/>
+      </g>
+      <!-- far skyline -->
+      <path fill="#a05a86" opacity=".7" d="M0 560 L0 500 h60 v-30 h50 v30 h70 v-50 h40 v50 h90 v-20 h60 v20 h100 v-40 h60 v40 h120 v-25 h80 v25 h110 v-35 h50 v35 h90 v-30 h70 v30 h120 v-45 h50 v45 h130 v-20 h60 v20 h120 v-30 h60 v30 h140 V752 H0z"/>
+      <!-- Sacré-Cœur-ish dome -->
+      <g fill="#8a4a78" opacity=".85"><path d="M360 540 v-70 q0-40 40-40 q40 0 40 40 v70z"/><path d="M330 540 v-40 q0-24 24-24 v64z"/><path d="M470 540 v-40 q0-24-24-24 v64z"/><rect x="396" y="396" width="8" height="34"/></g>
+      <!-- Eiffel Tower -->
+      <g fill="#4a2548" transform="translate(1180 70)">
+        <path d="M120 0 L128 0 L132 70 L116 70 Z"/>
+        <rect x="100" y="70" width="48" height="10"/>
+        <path d="M110 80 H138 L152 230 H96 Z"/>
+        <rect x="80" y="230" width="88" height="14"/>
+        <path d="M96 244 H152 L200 480 H170 Q124 380 78 480 H48 Z"/>
+        <path d="M60 480 H188 V500 H60Z"/>
+        <g stroke="#ffb88a" stroke-width="2" opacity=".5" fill="none"><path d="M104 90 L144 220 M144 90 L104 220 M96 260 L170 470 M152 260 L78 470"/></g>
+      </g>
+      <!-- bunting / café awning -->
+      <path d="M0 40 Q450 120 900 40 T1807 60" stroke="#fff" stroke-width="3" fill="none" opacity=".6"/>
+      <g opacity=".9"><path fill="#ff5c8a" d="M120 76 l22 40 l22 -40z"/><path fill="#fff" d="M260 92 l22 40 l22 -40z"/><path fill="#ff5c8a" d="M400 96 l22 40 l22 -40z"/><path fill="#fff" d="M540 92 l22 40 l22 -40z"/><path fill="#ff5c8a" d="M680 80 l22 40 l22 -40z"/><path fill="#fff" d="M1040 60 l22 40 l22 -40z"/><path fill="#ff5c8a" d="M1180 70 l22 40 l22 -40z"/></g>
+      <!-- Haussmann rooftops foreground -->
+      <path fill="#3a1f45" d="M0 640 L0 600 L140 560 L300 600 L460 540 L640 600 L820 550 L1000 610 L1180 560 L1360 610 L1540 555 L1807 610 V752 H0z"/>
+      <g fill="#2a1535"><rect x="70" y="520" width="26" height="60"/><rect x="330" y="530" width="26" height="70"/><rect x="620" y="530" width="26" height="70"/><rect x="900" y="520" width="26" height="60"/><rect x="1260" y="530" width="26" height="60"/><rect x="1600" y="520" width="26" height="60"/></g>
+      <!-- Balcony / flowers -->
+      <g fill="#ff8fb1"><circle cx="1620" cy="690" r="14"/><circle cx="1650" cy="676" r="12"/><circle cx="1680" cy="692" r="14"/><circle cx="1710" cy="680" r="12"/><circle cx="1740" cy="694" r="14"/></g>
+      <rect x="1590" y="702" width="180" height="14" fill="#1d0f26"/>
+    </svg>
+    <div id="scrim"></div>
+  </div>
+
+  <div id="adTitle">Emily in Paris</div>
+  <div id="adDesc">Bonjour, Paris! Binge every season of the hit series, now streaming. Catch up on Emily's adventures from the very first croissant.</div>
+  <div id="row"></div>
+  <div id="cTitle"></div>
+  <div id="cMeta"><div id="badge">E</div><span id="cYear"></span></div>
+
+  <div id="rec">Recommended for You</div>
+  <div class="rc" style="left:186px;background:linear-gradient(135deg,#2c4a6b,#7b8fa5)"></div>
+  <div class="rc" style="left:674px;background:linear-gradient(135deg,#0f2f66,#3aa0d8)"></div>
+  <div class="rc" style="left:1162px;background:linear-gradient(135deg,#555,#999)"></div>
+  <div class="rc" style="left:1650px;background:linear-gradient(135deg,#ddd,#f4f4f4)"></div>
+
+  <!-- Microsite opened from a tile -->
+  <div id="ms">
+    <div id="msBg"></div>
+    <div id="msPanel">
+      <div class="eyebrow" id="msEye"></div>
+      <h1 id="msH"></h1>
+      <p id="msP"></p>
+      <span class="btn">&#9654;&nbsp; Watch now</span>
+    </div>
+    <div id="msQr"><div id="qrCode"></div>Scan to watch on your phone</div>
+    <div id="msHint">Press OK or Back to return</div>
+  </div>
+</div>
+
+<script>
+/* qrcode-generator v1.4.4 is vendored inline in sibling variants; to keep this prototype
+   self-contained and light, the QR here is drawn by a placeholder renderer below.
+   Replace drawQr() with the vendored library block from examples/pepsi for production. */
+</script>
+<script>
+var STAGE_W = 1920, STAGE_H = 1080;
+var stage = document.getElementById('stage');
+function scaleStage() {
+    var scale = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
+    stage.style.transform = 'scale(' + scale + ')';
+    stage.style.left = ((window.innerWidth - STAGE_W * scale) / 2) + 'px';
+    stage.style.top = ((window.innerHeight - STAGE_H * scale) / 2) + 'px';
+}
+scaleStage();
+window.addEventListener('resize', scaleStage);
+
+var KeyCodes = {
+    ENTER:  [13, 29443],
+    RETURN: [10009, 88],
+    EXIT:   [10182, 45],
+    LEFT:   [37],
+    RIGHT:  [39],
+    UP:     [38, 29460],
+    DOWN:   [40, 29461]
+};
+function is(e, k) { return KeyCodes[k].indexOf(e.keyCode) !== -1; }
+
+/* ---- Content ---- */
+var ITEMS = [
+  { tag: 'Paris', title: 'Emily in Paris', year: '2020 – 2025', eye: 'NETFLIX ORIGINAL SERIES',
+    head: 'Emily in Paris', body: 'A Chicago marketing executive moves to Paris for her dream job and finds love, friendship and plenty of chaos along the way.',
+    c1: '#ff7aa8', c2: '#ffcf9e', motif: 'tower' },
+  { tag: 'Season 1', title: 'Emily in Paris · Season 1', year: '2020', eye: 'SEASON 1',
+    head: 'Bonjour, Paris', body: 'Emily lands in the City of Light and takes on her first clients, her first rivals and her first Parisian heartbreak.',
+    c1: '#e94f8a', c2: '#6a4fc4', motif: 'tower' },
+  { tag: 'Season 2', title: 'Emily in Paris · Season 2', year: '2021', eye: 'SEASON 2',
+    head: 'Love & Champagne', body: 'New agency, new rules. Emily juggles a love triangle while Savoir faces its biggest pitch yet.',
+    c1: '#f5a623', c2: '#c2185b', motif: 'glass' },
+  { tag: 'Season 3', title: 'Emily in Paris · Season 3', year: '2022', eye: 'SEASON 3',
+    head: 'Crossroads', body: 'Big career moves and bigger choices. Emily must decide where her heart and her future really belong.',
+    c1: '#2fb7b0', c2: '#2a3f8f', motif: 'bridge' },
+  { tag: 'Season 4', title: 'Emily in Paris · Season 4', year: '2024', eye: 'SEASON 4',
+    head: 'Paris, Rome & Beyond', body: 'Emily stretches her wings across Europe as secrets surface and old flames reignite.',
+    c1: '#8e44ad', c2: '#ff7a59', motif: 'dome' },
+  { tag: 'Season 5', title: 'Emily in Paris · Season 5', year: '2025', eye: 'SEASON 5',
+    head: 'Ciao, Roma', body: 'A new chapter in Rome brings new challenges, new friends and one very tough decision.',
+    c1: '#d8442b', c2: '#ffd36b', motif: 'arch' }
+];
+
+function motifSvg(m, w, h) {
+  var s = '';
+  if (m === 'tower') s = '<path d="M'+w*.72+' '+h*.1+' l10 0 l22 '+h*.8+' h-26 q-14-70-28 0 h-26z" fill="rgba(60,20,70,.55)"/>';
+  if (m === 'glass') s = '<path d="M'+w*.62+' '+h*.2+' h110 q0 90-55 110 q-55-20-55-110z" fill="rgba(255,255,255,.35)"/><rect x="'+(w*.62+50)+'" y="'+(h*.2+110)+'" width="10" height="70" fill="rgba(255,255,255,.35)"/>';
+  if (m === 'bridge') s = '<path d="M0 '+h*.75+' q'+w*.25+' -90 '+w*.5+' 0 t'+w*.5+' 0 V'+h+' H0z" fill="rgba(10,20,60,.5)"/>';
+  if (m === 'dome') s = '<path d="M'+w*.55+' '+h*.9+' v-70 q0-80 90-80 q90 0 90 80 v70z" fill="rgba(40,10,60,.5)"/><rect x="'+(w*.55+85)+'" y="'+(h*.9-190)+'" width="10" height="40" fill="rgba(40,10,60,.5)"/>';
+  if (m === 'arch') s = '<path d="M'+w*.5+' '+h+' v-120 q0-70 70-70 q70 0 70 70 v120z M'+w*.78+' '+h+' v-120 q0-70 70-70 q70 0 70 70 v120z" fill="rgba(90,20,10,.5)"/>';
+  return s;
+}
+function tileSvg(it, first) {
+  var w = 456, h = 256, g = 'g' + Math.random().toString(36).slice(2, 7), extra = '';
+  if (first) {
+    extra = '<circle cx="330" cy="70" r="46" fill="#fff3c9" opacity=".85"/>' +
+      '<path d="M0 200 q60-30 120-5 t120 0 t120-5 t96 10 V256 H0z" fill="#4a2548" opacity=".7"/>' +
+      '<g fill="#4a2548"><path d="M232 40 h6 l4 70 h-14z"/><path d="M222 110 h26 l22 100 h-16 q-19-40-38 0 h-16z"/><rect x="214" y="205" width="42" height="8"/></g>';
+  }
+  return '<svg viewBox="0 0 '+w+' '+h+'" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="'+g+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+it.c1+'"/><stop offset="1" stop-color="'+it.c2+'"/></linearGradient></defs>' +
+    '<rect width="'+w+'" height="'+h+'" fill="url(#'+g+')"/>' + motifSvg(it.motif, w, h) + extra +
+    '<rect width="'+w+'" height="'+h+'" fill="url(#'+g+')" opacity="0"/></svg>' +
+    '<div class="tag">' + it.tag + '</div>';
+}
+
+var rowEl = document.getElementById('row'), tiles = [], focusedIndex = 0, overlayOpen = false;
+ITEMS.forEach(function (it, i) {
+  var d = document.createElement('div');
+  d.className = 'tile';
+  d.style.left = (i * 488) - (i > 3 ? 0 : 0) + 'px';
+  d.innerHTML = tileSvg(it, i === 0);
+  rowEl.appendChild(d); tiles.push(d);
+});
+var OFFSET = 0;
+function layoutRow() {
+  /* keep focused tile visible: scroll row once focus passes the 4th tile */
+  OFFSET = focusedIndex > 3 ? (focusedIndex - 3) * 488 : 0;
+  tiles.forEach(function (t, i) { t.style.left = (i * 488 - OFFSET) + 'px'; });
+}
+function setFocus(i) {
+  focusedIndex = Math.max(0, Math.min(ITEMS.length - 1, i));
+  tiles.forEach(function (t, k) { t.classList.toggle('is-focused', k === focusedIndex); });
+  document.getElementById('cTitle').textContent = ITEMS[focusedIndex].title;
+  document.getElementById('cYear').textContent = ITEMS[focusedIndex].year;
+  layoutRow();
+}
+
+/* ---- Microsite overlay ---- */
+function openMs() {
+  var it = ITEMS[focusedIndex];
+  document.getElementById('msEye').textContent = it.eye;
+  document.getElementById('msH').textContent = it.head;
+  document.getElementById('msP').textContent = it.body;
+  document.getElementById('msBg').innerHTML =
+    '<svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+it.c1+'"/><stop offset="1" stop-color="'+it.c2+'"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#mg)"/><rect width="1920" height="1080" fill="#140a1e" opacity=".45"/><g transform="translate(900 120) scale(3.4)">' + motifSvg(it.motif, 456, 256) + '</g></svg>';
+  drawQr();
+  document.getElementById('ms').classList.add('is-open');
+  overlayOpen = true;
+}
+function closeMs() { document.getElementById('ms').classList.remove('is-open'); overlayOpen = false; }
+
+/* Placeholder QR look-alike (replace with vendored qrcode-generator for a real scannable code) */
+function drawQr() {
+  var host = document.getElementById('qrCode'), n = 25, c = document.createElement('canvas');
+  c.width = c.height = n; var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, n, n); x.fillStyle = '#000';
+  var seed = focusedIndex + 7;
+  for (var r = 0; r < n; r++) for (var q = 0; q < n; q++) { seed = (seed * 9301 + 49297) % 233280; if (seed / 233280 > .5) x.fillRect(q, r, 1, 1); }
+  [[0,0],[n-7,0],[0,n-7]].forEach(function (p) { x.fillStyle='#fff'; x.fillRect(p[0],p[1],7,7); x.fillStyle='#000'; x.fillRect(p[0],p[1],7,7); x.fillStyle='#fff'; x.fillRect(p[0]+1,p[1]+1,5,5); x.fillStyle='#000'; x.fillRect(p[0]+2,p[1]+2,3,3); });
+  host.innerHTML = ''; host.appendChild(c);
+}
+
+function onKeyDown(e) {
+  if (overlayOpen) {
+    if (is(e, 'ENTER') || is(e, 'RETURN') || is(e, 'EXIT')) { closeMs(); }
+    if (e.preventDefault) e.preventDefault();
+    return;
+  }
+  if (is(e, 'LEFT')) setFocus(focusedIndex - 1);
+  else if (is(e, 'RIGHT')) setFocus(focusedIndex + 1);
+  else if (is(e, 'ENTER')) openMs();
+  else if (is(e, 'EXIT') || is(e, 'RETURN')) { if (window.$SAMSUNG && window.$SAMSUNG.closeMicrosite) window.$SAMSUNG.closeMicrosite(); }
+}
+window.$SAMSUNG = window.$SAMSUNG || {};
+window.$SAMSUNG.onLoad = function () { setFocus(0); };
+window.$SAMSUNG.onKeyDown = onKeyDown;
+document.addEventListener('keydown', onKeyDown);
+setFocus(0);
+</script>
+</body>
+</html>

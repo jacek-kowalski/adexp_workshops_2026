@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rolex – Vertical Scroll Microsite</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:#fff}
+#stage{position:absolute;width:1920px;height:1080px;left:0;top:0;overflow:hidden;
+  -webkit-transform-origin:0 0;transform-origin:0 0;background:#050a12}
+
+/* ================= Slide shell + parallax transition ================= */
+.slide{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;background:var(--bg,#050a12);
+  -webkit-transition:-webkit-transform 1.3s cubic-bezier(.77,0,.18,1);transition:transform 1.3s cubic-bezier(.77,0,.18,1);will-change:transform}
+.slide .inner{position:absolute;left:0;top:0;width:100%;height:100%;
+  -webkit-transition:-webkit-transform 1.3s cubic-bezier(.77,0,.18,1);transition:transform 1.3s cubic-bezier(.77,0,.18,1)}
+.slide .shade{position:absolute;left:0;top:0;width:100%;height:100%;background:#000;opacity:0;pointer-events:none;z-index:50;
+  -webkit-transition:opacity 1.3s cubic-bezier(.77,0,.18,1);transition:opacity 1.3s cubic-bezier(.77,0,.18,1)}
+/* whole slide: incoming covers outgoing, outgoing drifts only 30% (slower = depth) */
+.slide.is-after{-webkit-transform:translateY(100%);transform:translateY(100%)}
+.slide.is-active{-webkit-transform:translateY(0);transform:translateY(0)}
+.slide.is-before{-webkit-transform:translateY(-30%);transform:translateY(-30%)}
+.slide.is-after .inner{-webkit-transform:translateY(-35%);transform:translateY(-35%)}
+.slide.is-before .shade{opacity:.8}
+.slide.is-after .shade{opacity:.3}
+/* per-layer parallax: each layer has depth --k, moves extra while the slide is off-screen */
+.layer{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
+  -webkit-transform:translateY(var(--ty,0px));transform:translateY(var(--ty,0px));
+  -webkit-transition:-webkit-transform 1.3s cubic-bezier(.77,0,.18,1);transition:transform 1.3s cubic-bezier(.77,0,.18,1)}
+.is-after .layer{--ty:calc(var(--k,0) * 260px)}
+.is-before .layer{--ty:calc(var(--k,0) * -200px)}
+.is-active .layer{--ty:0px}
+
+/* ================= Reveal helpers (fire when slide becomes active) ================= */
+.rv{opacity:0;-webkit-transform:translateY(40px);transform:translateY(40px);
+  -webkit-transition:opacity .01s linear 1.3s,-webkit-transform .01s linear 1.3s;transition:opacity .01s linear 1.3s,transform .01s linear 1.3s}
+.is-active .rv,.is-before .rv{opacity:1;-webkit-transform:none;transform:none;
+  -webkit-transition:opacity 1s ease var(--d,0s),-webkit-transform 1.1s cubic-bezier(.16,1,.3,1) var(--d,0s);
+  transition:opacity 1s ease var(--d,0s),transform 1.1s cubic-bezier(.16,1,.3,1) var(--d,0s)}
+.mask{display:block;overflow:hidden;padding-bottom:8px}
+.mask>span{display:block;-webkit-transform:translateY(112%);transform:translateY(112%);-webkit-transition:-webkit-transform .01s linear 1.3s;transition:transform .01s linear 1.3s}
+.is-active .mask>span,.is-before .mask>span{-webkit-transform:none;transform:none;
+  -webkit-transition:-webkit-transform 1.25s cubic-bezier(.16,1,.3,1) var(--d,0s);transition:transform 1.25s cubic-bezier(.16,1,.3,1) var(--d,0s)}
+.line{height:2px;width:0;background:linear-gradient(90deg,#c9a24a,rgba(201,162,74,0));-webkit-transition:width .01s linear 1.3s;transition:width .01s linear 1.3s}
+.is-active .line,.is-before .line{width:var(--w,260px);-webkit-transition:width 1.4s cubic-bezier(.16,1,.3,1) var(--d,0s);transition:width 1.4s cubic-bezier(.16,1,.3,1) var(--d,0s)}
+
+/* ================= Slide 1: hero video ================= */
+#s0{--bg:#0a1a14}
+.hero-bg{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden}
+.hero-fallback{position:absolute;left:0;top:0;width:100%;height:100%;background:radial-gradient(60% 70% at 60% 45%,#0f6a3f 0%,#06281a 55%,#030a07 100%)}
+.hero-bg video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;
+  -webkit-transform:scale(1.12);transform:scale(1.12);-webkit-transition:-webkit-transform 8s cubic-bezier(.16,1,.3,1);transition:transform 8s cubic-bezier(.16,1,.3,1)}
+.is-active .hero-bg video,.is-before .hero-bg video{-webkit-transform:scale(1);transform:scale(1)}
+.hero-vignette{position:absolute;left:0;top:0;width:100%;height:100%;
+  background:linear-gradient(180deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,0) 30%,rgba(0,0,0,.15) 55%,rgba(0,0,0,.78) 100%)}
+.crown{position:absolute;left:96px;top:64px;width:56px;fill:#c9a24a}
+.brand{position:absolute;left:172px;top:80px;font-size:22px;letter-spacing:.55em;text-transform:uppercase;font-weight:300}
+.hero-title{position:absolute;left:96px;bottom:190px;font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:150px;line-height:1.02;letter-spacing:-.02em}
+.hero-sub{position:absolute;left:100px;bottom:112px;font-size:22px;letter-spacing:.38em;text-transform:uppercase;color:#e3cf94}
+
+.hero-text{position:absolute;left:0;top:0;width:100%;height:100%;opacity:1;-webkit-transition:opacity 1s ease;transition:opacity 1s ease}
+.hero-text.fade{opacity:0}
+/* ================= Product slides ================= */
+.pbg{position:absolute;left:640px;top:0;width:1280px;height:1080px;overflow:hidden;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 30%);mask-image:linear-gradient(90deg,transparent 0,#000 30%)}
+.pbg .drift{position:absolute;left:0;top:0;width:100%;height:100%}
+.pbg .drift{-webkit-animation:drift 22s ease-in-out infinite;animation:drift 22s ease-in-out infinite;-webkit-animation-play-state:paused;animation-play-state:paused}
+.is-active .pbg .drift{-webkit-animation-play-state:running;animation-play-state:running}
+@-webkit-keyframes drift{0%,100%{-webkit-transform:translate(0,0) scale(1)}25%{-webkit-transform:translate(-36px,-14px) scale(1.04)}50%{-webkit-transform:translate(0,-26px) scale(1.07)}75%{-webkit-transform:translate(36px,-8px) scale(1.04)}}
+@keyframes drift{0%,100%{transform:translate(0,0) scale(1)}25%{transform:translate(-36px,-14px) scale(1.04)}50%{transform:translate(0,-26px) scale(1.07)}75%{transform:translate(36px,-8px) scale(1.04)}}
+.pbg img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;
+  -webkit-transform:translateX(260px) scale(1.75);transform:translateX(260px) scale(1.75);opacity:0;
+  -webkit-transition:opacity .01s linear 1.3s,-webkit-transform .01s linear 1.3s;transition:opacity .01s linear 1.3s,transform .01s linear 1.3s}
+.is-active .pbg img,.is-before .pbg img{opacity:1;-webkit-transform:translateX(0) scale(1.75);transform:translateX(0) scale(1.75);
+  -webkit-transition:opacity 1.2s ease .15s,-webkit-transform 1.9s cubic-bezier(.16,1,.3,1) .15s;transition:opacity 1.2s ease .15s,transform 1.9s cubic-bezier(.16,1,.3,1) .15s}
+.grad{position:absolute;left:-200px;top:-150px;width:1500px;height:1380px;opacity:0;
+  background:radial-gradient(55% 60% at 30% 35%,var(--acc,#2a4a9a) 0%,rgba(0,0,0,0) 70%),
+             linear-gradient(115deg,rgba(255,255,255,.10) 0%,rgba(255,255,255,0) 55%);
+  -webkit-transition:opacity .01s linear 1.3s;transition:opacity .01s linear 1.3s}
+.is-active .grad,.is-before .grad{opacity:.85;-webkit-transition:opacity 2s ease .2s;transition:opacity 2s ease .2s}
+.grad{-webkit-animation:gradmove 24s ease-in-out infinite;animation:gradmove 24s ease-in-out infinite;-webkit-animation-play-state:paused;animation-play-state:paused}
+.is-active .grad{-webkit-animation-play-state:running;animation-play-state:running}
+@-webkit-keyframes gradmove{0%,100%{-webkit-transform:translate(0,0)}50%{-webkit-transform:translate(90px,50px)}}
+@keyframes gradmove{0%,100%{transform:translate(0,0)}50%{transform:translate(90px,50px)}}
+.ghost{position:absolute;left:90px;top:330px;font-family:Georgia,serif;font-size:360px;line-height:1;white-space:nowrap;
+  color:transparent;-webkit-text-stroke:2px rgba(255,255,255,.10);letter-spacing:.01em}
+.ghost.rv{-webkit-transform:translateX(200px);transform:translateX(200px)}
+.is-active .ghost.rv{-webkit-transform:none;transform:none;
+  -webkit-transition:opacity 1.6s ease .3s,-webkit-transform 2.4s cubic-bezier(.16,1,.3,1) .2s;transition:opacity 1.6s ease .3s,transform 2.4s cubic-bezier(.16,1,.3,1) .2s}
+.info{position:absolute;left:130px;top:130px;width:700px}
+.eyebrow{font-size:20px;letter-spacing:.42em;text-transform:uppercase;color:#c9a24a}
+.pname{font-family:Georgia,serif;font-weight:400;font-size:104px;line-height:1.02;margin:0 0 26px;letter-spacing:-.01em}
+.pdesc{font-size:27px;line-height:1.5;color:rgba(255,255,255,.75);font-weight:300;margin-top:30px;max-width:560px}
+.specs{position:absolute;left:130px;bottom:120px;display:flex}
+.spec{margin-right:64px}
+.spec b{display:block;font-family:Georgia,serif;font-weight:400;font-size:40px}
+.spec i{display:block;font-style:normal;font-size:15px;letter-spacing:.3em;text-transform:uppercase;color:#c9a24a;margin-top:8px}
+.num{position:absolute;right:130px;top:64px;font-family:Georgia,serif;font-size:26px;letter-spacing:.2em;color:rgba(255,255,255,.8)}
+
+/* ================= In-between fly-by (makes the scroll feel long) ================= */
+#flyby{position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:90;pointer-events:none;overflow:hidden}
+#flyby .f{position:absolute;opacity:0;-webkit-animation-fill-mode:both;animation-fill-mode:both;
+  -webkit-animation-timing-function:cubic-bezier(.5,0,.5,1);animation-timing-function:cubic-bezier(.5,0,.5,1)}
+#flyby.down .f{-webkit-animation-name:flyUp;animation-name:flyUp}
+#flyby.up .f{-webkit-animation-name:flyDown;animation-name:flyDown}
+@-webkit-keyframes flyUp{0%{opacity:0;-webkit-transform:translateY(1500px)}25%{opacity:1}75%{opacity:1}100%{opacity:0;-webkit-transform:translateY(-1700px)}}
+@keyframes flyUp{0%{opacity:0;transform:translateY(1500px)}25%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translateY(-1700px)}}
+@-webkit-keyframes flyDown{0%{opacity:0;-webkit-transform:translateY(-1700px)}25%{opacity:1}75%{opacity:1}100%{opacity:0;-webkit-transform:translateY(1500px)}}
+@keyframes flyDown{0%{opacity:0;transform:translateY(-1700px)}25%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translateY(1500px)}}
+#flyby .streak{width:2px;background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.55),rgba(255,255,255,0))}
+#flyby .streak.g{background:linear-gradient(180deg,rgba(201,162,74,0),rgba(201,162,74,.9),rgba(201,162,74,0))}
+#flyby .word{font-family:Georgia,serif;white-space:nowrap;color:transparent;-webkit-text-stroke:2px rgba(255,255,255,.55);letter-spacing:.04em}
+#flyby .word.gold{-webkit-text-stroke:2px rgba(201,162,74,.8)}
+
+/* ================= Chrome ================= */
+#dots{position:absolute;right:50px;top:50%;margin-top:-170px;z-index:100;display:flex;flex-direction:column;align-items:center}
+.dot{width:3px;height:44px;margin:8px 0;background:rgba(255,255,255,.3);position:relative;overflow:hidden;
+  -webkit-transition:height .6s cubic-bezier(.77,0,.18,1);transition:height .6s cubic-bezier(.77,0,.18,1)}
+.dot:after{content:"";position:absolute;left:0;top:0;width:100%;height:100%;background:#c9a24a;
+  -webkit-transform:translateY(-101%);transform:translateY(-101%);-webkit-transition:-webkit-transform .8s cubic-bezier(.77,0,.18,1);transition:transform .8s cubic-bezier(.77,0,.18,1)}
+.dot.on{height:90px}
+.dot.on:after{-webkit-transform:none;transform:none}
+#hint{position:absolute;left:50%;bottom:84px;margin-left:-200px;width:400px;text-align:center;z-index:100;font-size:30px;letter-spacing:.4em;
+  text-transform:uppercase;color:rgba(255,255,255,.75);-webkit-transition:opacity .6s;transition:opacity .6s}
+#hint span{display:block;width:26px;height:26px;margin:18px auto 0;border-right:3px solid #c9a24a;border-bottom:3px solid #c9a24a;
+  -webkit-transform:rotate(45deg);transform:rotate(45deg);-webkit-animation:bob 1.6s ease-in-out infinite;animation:bob 1.6s ease-in-out infinite}
+@-webkit-keyframes bob{50%{margin-top:32px;opacity:.3}}
+@keyframes bob{50%{margin-top:32px;opacity:.3}}
+#hint.hide{opacity:0}
+
+/* ================= Tile look: slides are rounded cards floating on a gradient ================= */
+#bgfx{position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:0;overflow:hidden;
+  background:linear-gradient(160deg,#121a2e 0%,#070a12 55%,#161c30 100%)}
+#bgfx .blob{position:absolute;border-radius:50%;will-change:transform;
+  background:radial-gradient(circle at 50% 50%,var(--acc,#2f4fae) 0%,rgba(0,0,0,0) 68%)}
+#bgfx .b1{width:1500px;height:1500px;left:-510px;top:-550px;opacity:.6;-webkit-animation:blobA 24s ease-in-out infinite;animation:blobA 24s ease-in-out infinite}
+#bgfx .b2{width:1400px;height:1400px;right:-550px;bottom:-590px;opacity:.5;-webkit-animation:blobB 30s ease-in-out infinite;animation:blobB 30s ease-in-out infinite}
+@-webkit-keyframes blobA{0%,100%{-webkit-transform:translate(0,0)}50%{-webkit-transform:translate(160px,120px)}}
+@keyframes blobA{0%,100%{transform:translate(0,0)}50%{transform:translate(160px,120px)}}
+@-webkit-keyframes blobB{0%,100%{-webkit-transform:translate(0,0)}50%{-webkit-transform:translate(-180px,-110px)}}
+@keyframes blobB{0%,100%{transform:translate(0,0)}50%{transform:translate(-180px,-110px)}}
+.slide{-webkit-clip-path:inset(36px round 46px);clip-path:inset(36px round 46px)}
+
+/* ---------- stack of cards peeking below the active card (more to come) ---------- */
+.slide{-webkit-clip-path:inset(28px 36px 60px 36px round 46px);clip-path:inset(28px 36px 60px 36px round 46px)}
+#stack{position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:0;pointer-events:none}
+#stack .sc{position:absolute;top:940px;border-radius:44px;opacity:0;
+  background:linear-gradient(180deg,rgba(255,255,255,.2) 0%,rgba(255,255,255,.1) 100%);
+  border:1px solid rgba(255,255,255,.28);box-shadow:0 10px 24px rgba(0,0,0,.3);
+  -webkit-transition:opacity .7s ease,-webkit-transform .9s cubic-bezier(.22,.9,.28,1);transition:opacity .7s ease,transform .9s cubic-bezier(.22,.9,.28,1);
+  -webkit-transform:translateY(24px);transform:translateY(24px)}
+#stack .s1{left:84px;width:1752px;height:106px}
+#stack .s2{left:134px;width:1652px;height:126px;background:linear-gradient(180deg,rgba(255,255,255,.13) 0%,rgba(255,255,255,.06) 100%)}
+#stack .s3{left:184px;width:1552px;height:146px;background:linear-gradient(180deg,rgba(255,255,255,.08) 0%,rgba(255,255,255,.03) 100%)}
+#stack.r1 .s1,#stack.r2 .s1,#stack.r3 .s1,#stack.r2 .s2,#stack.r3 .s2,#stack.r3 .s3{opacity:1;-webkit-transform:none;transform:none}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bgfx"><div class="blob b1"></div><div class="blob b2"></div></div>
+  <div id="stack"><div class="sc s3"></div><div class="sc s2"></div><div class="sc s1"></div></div>
+
+  <!-- 1: HERO VIDEO -->
+  <section class="slide" id="s0">
+    <div class="inner">
+      <div class="layer" style="--k:.4">
+        <div class="hero-bg">
+          <div class="hero-fallback"></div>
+          <video id="heroVideo" muted loop playsinline autoplay preload="auto">
+            <source src="assets/watch_video_1.webm" type="video/webm">
+          </video>
+          <div class="hero-vignette"></div>
+        </div>
+      </div>
+      <div class="layer" style="--k:1">
+        <div class="hero-text" id="heroText">
+        <svg class="crown rv" style="--d:.2s" viewBox="0 0 64 44"><path d="M4 40h56v4H4zM6 14l12 10 14-20 14 20 12-10-4 22H10z"/></svg>
+        <div class="brand rv" style="--d:.3s">Rolex</div>
+        <h1 class="hero-title">
+          <span class="mask"><span style="--d:.4s">Time, perfected</span></span>
+          <span class="mask"><span style="--d:.55s">in every detail.</span></span>
+        </h1>
+        <div class="hero-sub rv" style="--d:1.2s">Perpetual excellence since 1905</div>
+        </div>
+      </div>
+    </div>
+    <div class="shade"></div>
+  </section>
+
+  <div id="products"></div>
+
+  <div id="flyby"></div>
+  <div id="dots"></div>
+  <div id="hint">Scroll<span></span></div>
+</div>
+
+<script>
+/* ---- Stage scaler (project standard) ---- */
+var STAGE_W = 1920, STAGE_H = 1080;
+var stage = document.getElementById('stage');
+function scaleStage() {
+    var scale = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
+    stage.style.transform = 'scale(' + scale + ')';
+    stage.style.webkitTransform = 'scale(' + scale + ')';
+    stage.style.left = ((window.innerWidth - STAGE_W * scale) / 2) + 'px';
+    stage.style.top = ((window.innerHeight - STAGE_H * scale) / 2) + 'px';
+}
+scaleStage();
+window.addEventListener('resize', scaleStage);
+
+/* ---- Content (edit names/copy here) ---- */
+var WATCHES = [
+  { id:'s1', bg:'#0d1630', acc:'#2f4fae', ghost:'Moonphase', eyebrow:'Everose gold',
+    l1:'Moonphase',
+    desc:'A celestial complication in warm Everose gold. The moon’s phase glows in deep blue against a pearly dial.',
+    specs:[['Everose','18 ct gold'],['Moon','Phase display'],['Chronometer','Certified']],
+    main:'assets/watch_1.jpg', card:'assets/watch_1_product.jpg', cap:'The dial, up close' },
+  { id:'s2', bg:'#152842', acc:'#2c78b8', ghost:'Oyster', eyebrow:'Oyster Perpetual',
+    l1:'Oyster Perpetual',
+    desc:'Steel and gold in balance. A timeless Oyster case, rising from the water like light at first dawn.',
+    specs:[['Rolesor','Steel + gold'],['Oyster','Waterproof case'],['Chronometer','Certified']],
+    main:'assets/watch_2.jpg', card:'assets/watch_2_product.jpg', cap:'Everose on water' },
+  { id:'s3', bg:'#2a2733', acc:'#8a6a2c', ghost:'Emerald', eyebrow:'Oyster Perpetual',
+    l1:'Emerald in gold',
+    desc:'A vivid green dial set in yellow gold. Made to be worn, from the first light of the day.',
+    specs:[['Yellow','18 ct gold'],['Green','Lacquer dial'],['Chronometer','Certified']],
+    main:'assets/watch_3.jpg', card:'assets/watch_3_product.jpg', cap:'Worn, every day' }
+];
+
+var host = document.getElementById('products');
+var html = '';
+WATCHES.forEach(function (w, i) {
+  html +=
+  '<section class="slide" id="' + w.id + '" style="--bg:' + w.bg + ';--acc:' + w.acc + '"><div class="inner">' +
+    '<div class="layer" style="--k:.15"><div class="grad"></div></div>' +
+    '<div class="layer" style="--k:.45"><div class="pbg"><div class="drift"><img src="' + w.main + '" alt=""></div></div></div>' +
+    '<div class="layer" style="--k:1">' +
+      '<div class="info">' +
+        '<h2 class="pname"><span class="mask"><span style="--d:.4s">' + w.l1 + '</span></span></h2>' +
+        '<div class="line" style="--w:260px;--d:.95s"></div>' +
+        '<p class="pdesc rv" style="--d:1s">' + w.desc + '</p>' +
+      '</div>' +
+    '</div>' +
+  '</div><div class="shade"></div></section>';
+});
+host.outerHTML = html;
+
+/* ---- Navigation ---- */
+var slides = [].slice.call(document.querySelectorAll('.slide'));
+var dotsEl = document.getElementById('dots');
+var hint = document.getElementById('hint');
+var video = document.getElementById('heroVideo');
+var current = 0, locked = false;
+slides.forEach(function () { var d = document.createElement('div'); d.className = 'dot'; dotsEl.appendChild(d); });
+var dots = [].slice.call(dotsEl.children);
+
+var heroFadeT = 0;
+function heroTextTimer() {
+  var t = document.getElementById('heroText');
+  clearTimeout(heroFadeT);
+  t.className = 'hero-text';
+  if (current === 0) heroFadeT = setTimeout(function () { t.className = 'hero-text fade'; }, 5000);
+}
+var HERO_ACC = '#0f6a3f';
+function render() {
+  document.getElementById('stack').className = 'r' + Math.min(3, slides.length - 1 - current);
+  stage.style.setProperty('--acc', current === 0 ? HERO_ACC : WATCHES[current - 1].acc);
+  heroTextTimer();
+  slides.forEach(function (s, i) {
+    s.className = 'slide ' + (i < current ? 'is-before' : i > current ? 'is-after' : 'is-active');
+    s.style.zIndex = i + 1;
+    dots[i].className = 'dot' + (i === current ? ' on' : '');
+  });
+  hint.className = current === 0 ? '' : 'hide';
+  if (current === 0) { try { var pr = video.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} } else { setTimeout(function () { if (current !== 0) video.pause(); }, 1000); }
+}
+
+/* ---- fly-by overlay: streaks + giant words race past during every slide change ---- */
+var flyby = document.getElementById('flyby');
+(function () {
+  var h = '', i, x, len, dur, del;
+  for (i = 0; i < 14; i++) {
+    x = Math.round(Math.random() * 1900); len = 260 + Math.round(Math.random() * 520);
+    dur = (0.9 + Math.random() * 0.4).toFixed(2); del = (Math.random() * 0.25).toFixed(2);
+    h += '<div class="f streak' + (i % 4 === 0 ? ' g' : '') + '" style="left:' + x + 'px;top:0;height:' + len + 'px;-webkit-animation-duration:' + dur + 's;animation-duration:' + dur + 's;-webkit-animation-delay:' + del + 's;animation-delay:' + del + 's"></div>';
+  }
+  var words = [['ROLEX', 120, 0, 300, 1.25, 0, ''], ['PERPETUAL', 1000, 0, 120, 1.05, .1, 'gold'], ['1905', 1250, 0, 360, 1.3, .05, ''], ['OYSTER', 80, 0, 180, 1.0, .2, 'gold']];
+  words.forEach(function (w) {
+    h += '<div class="f word ' + w[6] + '" style="left:' + w[1] + 'px;top:' + (w[0] === 'ROLEX' ? 380 : w[0] === 'PERPETUAL' ? 760 : w[0] === '1905' ? 120 : 600) + 'px;font-size:' + w[3] + 'px;-webkit-animation-duration:' + w[4] + 's;animation-duration:' + w[4] + 's;-webkit-animation-delay:' + w[5] + 's;animation-delay:' + w[5] + 's">' + w[0] + '</div>';
+  });
+  flyby.innerHTML = h;
+})();
+function runFlyby(dir) {
+  flyby.className = '';
+  void flyby.offsetWidth;
+  flyby.className = dir > 0 ? 'down' : 'up';
+}
+function goTo(n) {
+  if (locked || n < 0 || n >= slides.length || n === current) return;
+  runFlyby(n - current); locked = true; current = n; render();
+  setTimeout(function () { locked = false; }, 1300);
+}
+function go(dir) { goTo(current + dir); }
+
+/* Drop the fallback once the video really plays */
+video.addEventListener('playing', function () { document.querySelector('.hero-fallback').style.display = 'none'; });
+
+/* ---- TV remote input ---- */
+var KeyCodes = {
+  ENTER:  [13, 29443],
+  RETURN: [10009, 88],   // 88 = X key, desktop testing
+  EXIT:   [10182, 45],
+  LEFT:   [37],
+  RIGHT:  [39],
+  UP:     [38, 29460],
+  DOWN:   [40, 29461]
+};
+function isKey(e, name) { return KeyCodes[name].indexOf(e.keyCode) !== -1; }
+function onKeyDown(e) {
+  if (isKey(e, 'DOWN')) { go(1); if (e.preventDefault) e.preventDefault(); }
+  else if (isKey(e, 'UP')) { go(-1); if (e.preventDefault) e.preventDefault(); }
+  else if (isKey(e, 'ENTER')) { goTo(current === slides.length - 1 ? 0 : current + 1); }
+  else if (isKey(e, 'RETURN') || isKey(e, 'EXIT')) {
+    if (isKey(e, 'RETURN') && current > 0) goTo(current - 1);
+    else if (window.$SAMSUNG && window.$SAMSUNG.closeMicrosite) window.$SAMSUNG.closeMicrosite();
+  }
+}
+window.$SAMSUNG = window.$SAMSUNG || {};
+window.$SAMSUNG.onLoad = window.$SAMSUNG.onLoad || function () {};
+window.$SAMSUNG.onKeyDown = onKeyDown;
+document.addEventListener('keydown', onKeyDown);
+
+/* desktop testing: mouse wheel */
+var wheelT = 0;
+window.addEventListener('wheel', function (e) {
+  var now = Date.now(); if (now - wheelT < 300 || Math.abs(e.deltaY) < 10) return;
+  wheelT = now; go(e.deltaY > 0 ? 1 : -1);
+});
+
+render();
+window.$SAMSUNG.onLoad();
+</script>
+</body>
+</html>

@@ -1,0 +1,1603 @@
+<!DOCTYPE html>
+<!-- Pepsi Summer Pool Party. Built by the kit; edit src/, not the output. -->
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
+<meta http-equiv="expires" content="0"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>What's a pool party without Pepsi?</title>
+<style>.microsite{visibility:hidden}.microsite.ready{visibility:visible}</style>
+<style>/*
+ * TV platform frame, from the Kalshi TV microsite (main: css/kalshi.css), which
+ * mirrors the production v1 microsite template. Only the platform rules are kept:
+ * the 1920x1080 scaled canvas, the House_OnKey focus sink and the exit button.
+ * Kalshi's own fonts, colors and market layout are left out.
+ * Avoids flex `gap` (unsupported on older Tizen Chromium); uses -webkit- fallbacks.
+ */
+
+html, body {
+  margin: 0; width: 100%; height: 100%;
+  overflow: hidden;
+}
+
+#House_OnKey { position: absolute; left: -9999px; }
+
+.microsite {
+  position: absolute; top: 0; left: 0;
+  width: 1920px; height: 1080px;
+  -webkit-transform-origin: top left; transform-origin: top left;
+  overflow: hidden;
+  z-index: 1;
+}
+
+/* Fade in once scaled and populated (visibility itself is set inline in the <head>). */
+.microsite { opacity: 0; -webkit-transition: opacity 0.35s ease-out; transition: opacity 0.35s ease-out; }
+.microsite.ready { opacity: 1; }
+
+/* ---------- Exit button (identical spec to production) ---------- */
+#exitButton {
+  position: absolute; top: 32px; right: 32px;
+  width: 56px; height: 56px;
+  background-color: rgba(60,60,60,0.7);
+  border-radius: 50%;
+  display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center;
+  z-index: 100; cursor: pointer;
+  box-sizing: border-box;
+}
+#exitButton svg { display: block; width: 28px; height: 25px; pointer-events: none; }
+#exitButton.selected {
+  background-color: rgba(100,100,100,0.9);
+  border: 3px solid #fff;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  -webkit-transform: scale(1.1); transform: scale(1.1);
+}
+</style>
+<style>/* Pepsi Summer Pool Party. 1920x1080 canvas, transform/opacity animation only, no filters. */
+
+.microsite { font-family: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif; color: #0A1A3F; }
+.microsite p, .microsite h1 { margin: 0; }
+
+/* ---------- Deck ---------- */
+.deck { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+  background-color: #ecdcbc;
+  background-image:
+    linear-gradient(rgba(140,105,60,0.16) 3px, rgba(0,0,0,0) 3px),
+    linear-gradient(90deg, rgba(140,105,60,0.16) 3px, rgba(0,0,0,0) 3px);
+  background-size: 180px 120px; background-position: -40px -20px; }
+.deck:after { content: ""; position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+  background: -webkit-radial-gradient(70% 20%, circle, rgba(255,250,235,0.55) 0%, rgba(255,250,235,0) 60%);
+  background: radial-gradient(circle at 70% 20%, rgba(255,250,235,0.55) 0%, rgba(255,250,235,0) 60%); }
+
+.towel { position: absolute; left: 1150px; top: 118px; width: 200px; height: 250px; border-radius: 10px;
+  background: repeating-linear-gradient(90deg, #004B93 0px, #004B93 30px, #ffffff 30px, #ffffff 60px);
+  box-shadow: 6px 10px 0 rgba(120,85,40,0.18);
+  -webkit-transform: rotate(-9deg); transform: rotate(-9deg); }
+.towel-fold { position: absolute; left: 0; top: 0; width: 200px; height: 46px; border-radius: 10px 10px 0 0;
+  background: repeating-linear-gradient(90deg, #C9002B 0px, #C9002B 30px, #ffffff 30px, #ffffff 60px); opacity: 0.95; }
+
+/* ---------- Pool ---------- */
+.coping { position: absolute; left: 64px; top: 70px; width: 1052px; height: 940px; border-radius: 46px;
+  background: #f8f3ea; box-shadow: 0 0 0 4px rgba(150,115,70,0.25), 10px 14px 0 rgba(120,85,40,0.12); }
+.water { position: absolute; left: 96px; top: 102px; width: 988px; height: 876px; border-radius: 22px; overflow: hidden;
+  background: #1aa9de;
+  background: -webkit-linear-gradient(-35deg, #4fd3f2 0%, #1aa9de 45%, #0a7ac2 100%);
+  background: linear-gradient(125deg, #4fd3f2 0%, #1aa9de 45%, #0a7ac2 100%);
+  box-shadow: 0 0 0 6px #2b8fcf; }
+.floor { position: absolute; left: 0; top: 0; width: 988px; height: 876px;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.10) 2px, rgba(0,0,0,0) 2px),
+    linear-gradient(90deg, rgba(255,255,255,0.10) 2px, rgba(0,0,0,0) 2px);
+  background-size: 52px 52px; }
+.floor-globe { position: absolute; left: 284px; top: 228px; opacity: 0.2; }
+.depth { position: absolute; left: 0; top: 0; width: 988px; height: 876px;
+  box-shadow: inset 0 0 60px rgba(0,40,100,0.45), inset 18px 22px 0 rgba(0,50,110,0.18); }
+
+.caustics { position: absolute; left: 0; top: 0; will-change: transform; }
+.caustics.c1 { opacity: 0.2; -webkit-animation: causA 16s linear infinite; animation: causA 16s linear infinite; }
+.caustics.c2 { left: -260px; top: -260px; opacity: 0.13; -webkit-animation: causB 23s linear infinite; animation: causB 23s linear infinite; }
+@-webkit-keyframes causA { from { -webkit-transform: translate3d(0,0,0); } to { -webkit-transform: translate3d(-200px,-200px,0); } }
+@keyframes causA { from { transform: translate3d(0,0,0); } to { transform: translate3d(-200px,-200px,0); } }
+@-webkit-keyframes causB { from { -webkit-transform: translate3d(0,0,0); } to { -webkit-transform: translate3d(260px,260px,0); } }
+@keyframes causB { from { transform: translate3d(0,0,0); } to { transform: translate3d(260px,260px,0); } }
+
+.gloss { position: absolute; left: -200px; top: -100px; width: 700px; height: 1200px; opacity: 0.35;
+  background: -webkit-linear-gradient(0deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.22) 50%, rgba(255,255,255,0) 100%);
+  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.22) 50%, rgba(255,255,255,0) 100%);
+  -webkit-transform: rotate(24deg); transform: rotate(24deg); }
+
+.glint { position: absolute; width: 0; height: 0; opacity: 0;
+  -webkit-animation: twinkle 3.6s ease-in-out infinite; animation: twinkle 3.6s ease-in-out infinite; }
+.glint:before, .glint:after { content: ""; position: absolute; background: #ffffff; border-radius: 3px; }
+.glint:before { left: -18px; top: -2px; width: 36px; height: 4px; }
+.glint:after { left: -2px; top: -18px; width: 4px; height: 36px; }
+.glint.g2 { -webkit-animation-delay: 0.8s; animation-delay: 0.8s; }
+.glint.g3 { -webkit-animation-delay: 1.7s; animation-delay: 1.7s; }
+.glint.g4 { -webkit-animation-delay: 2.4s; animation-delay: 2.4s; }
+.glint.g5 { -webkit-animation-delay: 3.1s; animation-delay: 3.1s; }
+@-webkit-keyframes twinkle { 0%, 100% { opacity: 0; -webkit-transform: scale(0.3) rotate(0deg); } 45% { opacity: 0.85; -webkit-transform: scale(1) rotate(20deg); } 70% { opacity: 0; -webkit-transform: scale(0.5) rotate(30deg); } }
+@keyframes twinkle { 0%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); } 45% { opacity: 0.85; transform: scale(1) rotate(20deg); } 70% { opacity: 0; transform: scale(0.5) rotate(30deg); } }
+
+.ladder .rail { position: absolute; left: 1040px; width: 96px; height: 18px; border-radius: 9px;
+  background: -webkit-linear-gradient(top, #ffffff 0%, #b9c3cc 60%, #8a96a2 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #b9c3cc 60%, #8a96a2 100%); box-shadow: 4px 8px 0 rgba(0,40,90,0.2); }
+.ladder .r1 { top: 680px; } .ladder .r2 { top: 800px; }
+.ladder .step { position: absolute; top: 690px; width: 10px; height: 120px; border-radius: 5px; background: rgba(230,240,248,0.45); }
+.ladder .s1 { left: 1046px; } .ladder .s2 { left: 1062px; }
+
+/* ---------- The float ---------- */
+.float, .float-shadow { position: absolute; left: 0; top: 0; width: 400px; height: 150px;
+  -webkit-transform-origin: 200px 75px; transform-origin: 200px 75px; will-change: transform; }
+.float { z-index: 10; }
+.float svg, .float-shadow svg { display: block; }
+.float-shadow { opacity: 0.26; }
+.float-pop, .float-bob { width: 400px; height: 150px; -webkit-transform-origin: 200px 75px; transform-origin: 200px 75px; }
+.float-bob { -webkit-animation: bob 3.2s ease-in-out infinite alternate; animation: bob 3.2s ease-in-out infinite alternate; }
+@-webkit-keyframes bob { from { -webkit-transform: rotate(-1.6deg) scale(1); } to { -webkit-transform: rotate(1.6deg) scale(1.025); } }
+@keyframes bob { from { transform: rotate(-1.6deg) scale(1); } to { transform: rotate(1.6deg) scale(1.025); } }
+.float-pop.pop { -webkit-animation: pop 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); animation: pop 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@-webkit-keyframes pop { 0% { -webkit-transform: scale(1); } 30% { -webkit-transform: scale(0.88, 0.8); } 65% { -webkit-transform: scale(1.08); } 100% { -webkit-transform: scale(1); } }
+@keyframes pop { 0% { transform: scale(1); } 30% { transform: scale(0.88, 0.8); } 65% { transform: scale(1.08); } 100% { transform: scale(1); } }
+
+/* Ripples: a fixed pool, the wrapper holds the position, the ring animates. */
+#ripples { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.rip { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.rip-i { position: absolute; left: -60px; top: -60px; width: 120px; height: 120px; border-radius: 50%; box-sizing: border-box;
+  border: 5px solid rgba(255,255,255,0.75); opacity: 0; }
+.rip-i.small { -webkit-animation: ripS 1.3s ease-out forwards; animation: ripS 1.3s ease-out forwards; }
+.rip-i.big { border-width: 7px; -webkit-animation: ripB 1.6s ease-out forwards; animation: ripB 1.6s ease-out forwards; }
+@-webkit-keyframes ripS { 0% { opacity: 0.7; -webkit-transform: scale(0.15); } 100% { opacity: 0; -webkit-transform: scale(1.3); } }
+@keyframes ripS { 0% { opacity: 0.7; transform: scale(0.15); } 100% { opacity: 0; transform: scale(1.3); } }
+@-webkit-keyframes ripB { 0% { opacity: 0.9; -webkit-transform: scale(0.4); } 100% { opacity: 0; -webkit-transform: scale(3.6); } }
+@keyframes ripB { 0% { opacity: 0.9; transform: scale(0.4); } 100% { opacity: 0; transform: scale(3.6); } }
+
+/* ---------- Umbrella ---------- */
+.umbrella, .umbrella-shadow { position: absolute; top: 10px; left: 1420px; }
+.umbrella { z-index: 12; -webkit-animation: sway 6s ease-in-out infinite alternate; animation: sway 6s ease-in-out infinite alternate; }
+.umbrella-shadow { left: 1372px; top: 66px; opacity: 0.22; }
+@-webkit-keyframes sway { from { -webkit-transform: rotate(-2deg); } to { -webkit-transform: rotate(2deg); } }
+@keyframes sway { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
+
+/* ---------- Copy ---------- */
+.headline { position: absolute; left: 1140px; top: 404px; width: 690px; z-index: 14;
+  font-size: 84px; line-height: 0.98; font-weight: 900; letter-spacing: -1.5px; color: #0A1A3F;
+  -webkit-animation: headIn 1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s both; animation: headIn 1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s both; }
+.headline em { font-style: normal; color: #004B93; }
+@-webkit-keyframes headIn { from { opacity: 0; -webkit-transform: translate3d(0, 30px, 0); } to { opacity: 1; -webkit-transform: translate3d(0, 0, 0); } }
+@keyframes headIn { from { opacity: 0; transform: translate3d(0, 30px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+
+.prompt { position: absolute; left: 1140px; top: 712px; width: 684px; z-index: 14; padding-left: 92px; box-sizing: border-box;
+  -webkit-transition: opacity 0.5s ease-out, -webkit-transform 0.6s ease-in; transition: opacity 0.5s ease-out, transform 0.6s ease-in; }
+.prompt-kicker { font-size: 30px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: #C9002B; margin-bottom: 8px; }
+.prompt-title { font-size: 46px; line-height: 1.05; font-weight: 900; color: #0A1A3F; }
+.prompt-arrow { position: absolute; left: 0; top: 14px; width: 72px; height: 72px; border-radius: 50%; background: #004B93; color: #fff;
+  font-size: 34px; line-height: 72px; text-align: center;
+  -webkit-animation: nudge 1.2s ease-in-out infinite; animation: nudge 1.2s ease-in-out infinite; }
+@-webkit-keyframes nudge { 0%, 100% { -webkit-transform: translate3d(0,0,0); } 50% { -webkit-transform: translate3d(-12px,0,0); } }
+@keyframes nudge { 0%, 100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(-12px,0,0); } }
+.show-cta .prompt { opacity: 0; -webkit-transform: translate3d(-40px, 0, 0); transform: translate3d(-40px, 0, 0); }
+
+.cta { position: absolute; left: 1140px; top: 686px; width: 684px; z-index: 14; opacity: 0;
+  -webkit-transform: translate3d(820px, 0, 0); transform: translate3d(820px, 0, 0);
+  -webkit-transition: opacity 0.6s ease-out 0.3s, -webkit-transform 1s cubic-bezier(0.2, 0.9, 0.25, 1.05) 0.3s;
+  transition: opacity 0.6s ease-out 0.3s, transform 1s cubic-bezier(0.2, 0.9, 0.25, 1.05) 0.3s; }
+.show-cta .cta { opacity: 1; -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0); }
+.cta-card { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  padding: 20px; border-radius: 28px; background: #ffffff; box-shadow: 0 0 0 6px #004B93, 12px 16px 0 rgba(120,85,40,0.22); }
+.qr-wrap { width: 210px; height: 210px; margin-right: 28px; -webkit-flex-shrink: 0; flex-shrink: 0; }
+.qr-wrap canvas { display: block; width: 210px; height: 210px; }
+.cta-text { width: 406px; }
+.badge { display: inline-block; padding: 6px 16px; border-radius: 10px; background: #C9002B; color: #ffffff;
+  font-size: 28px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 12px; }
+.cta-title { font-size: 40px; line-height: 1.08; font-weight: 900; color: #0A1A3F; letter-spacing: -0.5px; margin-bottom: 10px; }
+.cta-sub { font-size: 30px; font-weight: 700; color: #004B93; }
+.cta-ring { position: absolute; left: 0; top: 0; width: 684px; height: 100%; border-radius: 28px; box-sizing: border-box;
+  border: 6px solid #C9002B; opacity: 0; pointer-events: none; }
+.show-cta .cta-ring { -webkit-animation: ring 2.6s ease-out 1.6s infinite; animation: ring 2.6s ease-out 1.6s infinite; }
+@-webkit-keyframes ring { 0% { opacity: 0.8; -webkit-transform: scale(1); } 70%, 100% { opacity: 0; -webkit-transform: scale(1.07); } }
+@keyframes ring { 0% { opacity: 0.8; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(1.07); } }
+
+/* ---------- Remote hint (inside the pool's bottom edge) ---------- */
+.hint { position: absolute; left: 96px; top: 900px; width: 988px; text-align: center; z-index: 15;
+  font-size: 28px; font-weight: 700; line-height: 1; color: #ffffff; }
+.hint span { display: inline-block; margin: 0 8px; padding: 9px 20px 9px 10px; border-radius: 40px; background: rgba(0,28,70,0.62); }
+.hint b { display: inline-block; padding: 6px 10px; margin-right: 12px; border-radius: 22px; background: #ffffff; color: #0A1A3F; font-size: 24px; }
+</style>
+<style>/* Ladder on the pool's left wall (clear of the offer card). */
+.ladder .rail { left: 44px; }
+.ladder .r1 { top: 600px; } .ladder .r2 { top: 720px; }
+.ladder .step { top: 610px; }
+.ladder .s1 { left: 112px; } .ladder .s2 { left: 128px; }
+.floor-globe { opacity: 0.3; }
+</style>
+<script>if(typeof globalThis==="undefined"){window.globalThis=window;}</script>
+<script>// TV-BRIDGE — ES5
+// The TV-specific plumbing lifted from the production microsite template
+// (rtb-trader packs/microsites/.../templates/v1):
+//   - 1920x1080 canvas scaled to the screen            (microsite.html.erb scaleMicrosite)
+//   - query-string parsing into window._ms.params     (_hydrator.js parseParams)
+//   - native 1080p/4K background selection            (_hydrator.js applyNativeBackground)
+//   - Tizen / Orsay ad-container postMessage bridge   (_platform_adapter.js)
+//   - remote-control key codes                        (_template_init.js onKeyDown)
+(function () {
+  "use strict";
+
+  var BACKGROUND_UHD_BREAKPOINT_PX = 2560;
+  var BACKGROUNDS = {
+    fhd: "img/bg_1920x1080.jpg",
+    uhd: "img/bg_3840x2160.jpg"
+  };
+
+  // ---------- Query params ----------
+  // rtb-delivery appends info/gdpr/deviceModel/... macros plus the ad-agent's
+  // own querystring when it redirects a click_to_microsite (clicktype 4).
+  function parseParams() {
+    var params = {};
+    var search = window.location.search;
+    if (!search || search.length < 2) return params;
+    var pairs = search.substring(1).split("&");
+    for (var i = 0; i < pairs.length; i++) {
+      var idx = pairs[i].indexOf("=");
+      if (idx > 0) {
+        try {
+          params[decodeURIComponent(pairs[i].substring(0, idx))] =
+            decodeURIComponent(pairs[i].substring(idx + 1).replace(/\+/g, " "));
+        } catch (e) { /* malformed pair — skip */ }
+      }
+    }
+    return params;
+  }
+
+  var params = parseParams();
+
+  // ---------- Platform detection (mirrors _platform_adapter.js) ----------
+  var ua = navigator.userAgent.toLowerCase();
+  var isTizen = ua.indexOf("tizen") >= 0;
+  var isOrsay = ua.indexOf("maple") >= 0 && ua.indexOf("smarttv") >= 0;
+  if (!isTizen && !isOrsay && params.isTizen === "true") isTizen = true;
+  var isOrsayLegacy = isOrsay && typeof parent !== "undefined" && typeof parent.Advertisement !== "undefined";
+  var isOrsay15 = isOrsay && !isOrsayLegacy;
+  var isBrowser = !isTizen && !isOrsay;
+
+  // ---------- Scaling ----------
+  var currentScale = 1;
+  function scaleMicrosite() {
+    var el = document.querySelector(".microsite");
+    if (!el) return;
+    currentScale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    el.style.webkitTransform = "scale(" + currentScale + ")";
+    el.style.transform = "scale(" + currentScale + ")";
+  }
+
+  // ---------- Background ----------
+  function applyNativeBackground() {
+    var el = document.getElementById("micrositeBackground");
+    if (!el) return;
+    var screenWidth = (window.screen && window.screen.width) || window.innerWidth || 1920;
+    var url = screenWidth >= BACKGROUND_UHD_BREAKPOINT_PX ? BACKGROUNDS.uhd : BACKGROUNDS.fhd;
+    if (params.bg) url = params.bg; // ?bg=<url> override for quick art swaps
+    el.style.backgroundImage = 'url("' + url.replace(/["\\]/g, "\\$&") + '")';
+  }
+
+  // ---------- Ad-container bridge ----------
+  if (isTizen) {
+    // Ask the ad container to forward the Return key to us (same as production).
+    setTimeout(function () {
+      window.parent.postMessage('{"registerKey":"Return"}', "*");
+    }, 2000);
+  }
+
+  function focusSink() {
+    var sink = document.getElementById("House_OnKey");
+    if (sink) sink.focus();
+  }
+
+  function closeMicrosite(reason) {
+    window.$KALSHI && window.$KALSHI.log && window.$KALSHI.log("close: " + reason);
+    focusSink();
+    if (isTizen) {
+      setTimeout(function () { window.parent.postMessage('{"close":""}', "*"); }, 300);
+    } else if (isOrsayLegacy) {
+      setTimeout(function () {
+        try {
+          window.$SAMSUNG && window.$SAMSUNG.widgetAPI && window.$SAMSUNG.widgetAPI.sendExitEvent();
+          window.Destroy && window.Destroy();
+        } catch (e) { /* ignore */ }
+      }, 300);
+    } else if (isOrsay15) {
+      setTimeout(function () { window.parent.postMessage('{"close":"1000"}', "*"); }, 300);
+    }
+  }
+
+  function openBrowser(url) {
+    focusSink();
+    var msg = JSON.stringify({ launchBrowser: url });
+    if (isTizen) {
+      window.parent.postMessage(msg, "*");
+      window.parent.postMessage('{"close":""}', "*");
+    } else if (isOrsayLegacy) {
+      parent.Advertisement.goDirectContents("", "WEB_BROWSER", url);
+    } else if (isOrsay15) {
+      window.parent.postMessage('{"close":"5000"}', "*");
+      window.parent.postMessage(msg, "*");
+    }
+  }
+
+  // Key codes: TV remote values first, desktop keyboard equivalents second
+  // (same pairs production uses so the page is testable in a desktop browser).
+  var KEYS = {
+    RETURN: [10009, 88],      // Return / "x"
+    EXIT:   [10182, 45],      // Exit / Insert
+    ENTER:  [13, 29443],
+    UP:     [38, 29460],
+    DOWN:   [40, 29461],
+    LEFT:   [37, 4],
+    RIGHT:  [39, 5],
+    RED:    [403, 82],        // "r"  — reload page
+    GREEN:  [404, 68],        // "d"  — toggle debug overlay
+    YELLOW: [405, 89],        // "y"  — cycle mock scenario
+    BLUE:   [406, 66]         // "b"  — toggle feed pause
+  };
+
+  function keyName(keyCode) {
+    for (var k in KEYS) {
+      if (KEYS.hasOwnProperty(k) && KEYS[k].indexOf(keyCode) !== -1) return k;
+    }
+    return null;
+  }
+
+  window._ms = {
+    params: params,
+    psid: params.psid || params.AG_PSID || params.ag_psid || "",
+    isTizen: isTizen,
+    isOrsay: isOrsay,
+    isOrsayLegacy: isOrsayLegacy,
+    isOrsay15: isOrsay15,
+    isBrowser: isBrowser
+  };
+
+  window.$SAMSUNG = window.$SAMSUNG || {};
+  window.$SAMSUNG.closeMicrosite = closeMicrosite;
+  window.$SAMSUNG.openBrowser = openBrowser;
+
+  window.TvBridge = {
+    params: params,
+    keyName: keyName,
+    getScale: function () { return currentScale; },
+    closeMicrosite: closeMicrosite,
+    openBrowser: openBrowser
+  };
+
+  window.addEventListener("resize", scaleMicrosite);
+  document.addEventListener("DOMContentLoaded", function () {
+    scaleMicrosite();
+    applyNativeBackground();
+  });
+})();
+</script>
+</head>
+<body style="background:#e9d9b8">
+<a id="House_OnKey" href="javascript:void(0);">&nbsp;</a>
+<div class="microsite">
+
+  <!-- Deck -->
+  <div class="deck"></div>
+  <div class="towel"><div class="towel-fold"></div></div>
+
+  <!-- Pool -->
+  <div class="coping"></div>
+  <div class="water" id="water">
+    <div class="floor"></div>
+    <svg class="floor-globe" viewBox="-60 -60 120 120" width="420" height="420" aria-hidden="true">
+      <defs><clipPath id="gcFloor"><circle r="50"/></clipPath></defs>
+      <circle r="50" fill="#ffffff"/>
+      <g clip-path="url(#gcFloor)">
+        <path d="M-55,-55H55V-28L50,-28C25,5 -20,18 -50,-2L-55,-2Z" fill="#C9002B"/>
+        <path d="M-55,55H55V-20L50,-20C25,15 -15,30 -50,28L-55,28Z" fill="#004B93"/>
+      </g>
+      <circle r="54" fill="none" stroke="#ffffff" stroke-width="5"/>
+    </svg>
+    <div class="depth"></div>
+    <svg class="caustics c1" width="1300" height="1200" aria-hidden="true">
+      <defs>
+        <pattern id="caus1" width="200" height="200" patternUnits="userSpaceOnUse">
+          <g fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round">
+            <path d="M0,40 Q50,10 100,40 T200,40"/>
+            <path d="M0,140 Q50,175 100,140 T200,140"/>
+            <path d="M60,0 Q30,50 60,100 T60,200"/>
+            <path d="M160,0 Q190,50 160,100 T160,200"/>
+          </g>
+        </pattern>
+      </defs>
+      <rect width="1300" height="1200" fill="url(#caus1)"/>
+    </svg>
+    <svg class="caustics c2" width="1300" height="1200" aria-hidden="true">
+      <defs>
+        <pattern id="caus2" width="260" height="260" patternUnits="userSpaceOnUse">
+          <g fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round">
+            <path d="M0,90 Q65,50 130,90 T260,90"/>
+            <path d="M0,210 Q65,240 130,210 T260,210"/>
+            <path d="M100,0 Q140,65 100,130 T100,260"/>
+            <path d="M220,0 Q190,65 220,130 T220,260"/>
+          </g>
+        </pattern>
+      </defs>
+      <rect width="1300" height="1200" fill="url(#caus2)"/>
+    </svg>
+    <div class="float-shadow" id="floatShadow">
+      <svg viewBox="0 0 400 150" width="400" height="150" aria-hidden="true">
+        <path d="M40,17L250,17C285,17 300,45 318,52L345,52L345,46Q345,42 356,42L376,42Q386,42 386,54L386,96Q386,108 376,108L356,108Q345,108 345,104L345,98L318,98C300,105 285,133 250,133L40,133C15,133 8,110 8,75C8,40 15,17 40,17Z" fill="#003060"/>
+      </svg>
+    </div>
+    <div id="ripples"></div>
+    <div class="glint" style="left:180px;top:620px"></div>
+    <div class="glint g2" style="left:760px;top:180px"></div>
+    <div class="glint g3" style="left:560px;top:760px"></div>
+    <div class="glint g4" style="left:880px;top:560px"></div>
+    <div class="glint g5" style="left:330px;top:420px"></div>
+    <div class="gloss"></div>
+  </div>
+  <div class="ladder">
+    <div class="rail r1"></div><div class="rail r2"></div>
+    <div class="step s1"></div><div class="step s2"></div>
+  </div>
+
+  <!-- The inflatable Pepsi bottle (cap = bow). JS moves #float; CSS bobs the inner layers. -->
+  <div class="float" id="float">
+    <div class="float-pop" id="floatPop">
+      <div class="float-bob">
+        <svg viewBox="0 0 400 150" width="400" height="150" aria-label="Inflatable Pepsi bottle">
+          <defs>
+            <linearGradient id="bBody" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#4f9cf0"/>
+              <stop offset="0.42" stop-color="#0b62c8"/>
+              <stop offset="1" stop-color="#003a8c"/>
+            </linearGradient>
+            <linearGradient id="bLabel" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffffff"/>
+              <stop offset="0.6" stop-color="#eef3fa"/>
+              <stop offset="1" stop-color="#b9c8dd"/>
+            </linearGradient>
+            <linearGradient id="bCap" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#3b7fd6"/>
+              <stop offset="1" stop-color="#00255e"/>
+            </linearGradient>
+            <clipPath id="bClip">
+              <path d="M40,17L250,17C285,17 300,45 318,52L345,52L345,98L318,98C300,105 285,133 250,133L40,133C15,133 8,110 8,75C8,40 15,17 40,17Z"/>
+            </clipPath>
+            <clipPath id="gcBottle"><circle r="50"/></clipPath>
+          </defs>
+          <!-- cap -->
+          <rect x="342" y="42" width="44" height="66" rx="12" fill="url(#bCap)" stroke="#001c4a" stroke-width="4"/>
+          <g stroke="#ffffff" stroke-opacity="0.35" stroke-width="3">
+            <line x1="354" y1="48" x2="354" y2="102"/><line x1="364" y1="48" x2="364" y2="102"/><line x1="374" y1="48" x2="374" y2="102"/>
+          </g>
+          <!-- body -->
+          <path d="M40,17L250,17C285,17 300,45 318,52L345,52L345,98L318,98C300,105 285,133 250,133L40,133C15,133 8,110 8,75C8,40 15,17 40,17Z" fill="url(#bBody)"/>
+          <g clip-path="url(#bClip)">
+            <rect x="84" y="0" width="170" height="150" fill="url(#bLabel)"/>
+            <rect x="84" y="0" width="5" height="150" fill="#C9002B"/>
+            <rect x="249" y="0" width="5" height="150" fill="#C9002B"/>
+            <!-- inflatable seams -->
+            <path d="M8,75L84,75" stroke="#002a6a" stroke-opacity="0.35" stroke-width="3"/>
+            <path d="M254,75L345,75" stroke="#002a6a" stroke-opacity="0.35" stroke-width="3"/>
+          </g>
+          <!-- globe -->
+          <g transform="translate(122,75) scale(0.66)">
+            <circle r="50" fill="#ffffff"/>
+            <g clip-path="url(#gcBottle)">
+              <path d="M-55,-55H55V-28L50,-28C25,5 -20,18 -50,-2L-55,-2Z" fill="#C9002B"/>
+              <path d="M-55,55H55V-20L50,-20C25,15 -15,30 -50,28L-55,28Z" fill="#004B93"/>
+            </g>
+            <circle r="52" fill="none" stroke="#0A1A3F" stroke-opacity="0.25" stroke-width="3"/>
+          </g>
+          <text x="162" y="88" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="36" font-weight="900" fill="#0A1A3F" textLength="82" lengthAdjust="spacingAndGlyphs">PEPSI</text>
+          <!-- outline + puffy highlights -->
+          <path d="M40,17L250,17C285,17 300,45 318,52L345,52L345,98L318,98C300,105 285,133 250,133L40,133C15,133 8,110 8,75C8,40 15,17 40,17Z" fill="none" stroke="#002457" stroke-width="5" stroke-linejoin="round"/>
+          <path d="M38,33L76,33" stroke="#ffffff" stroke-opacity="0.7" stroke-width="10" stroke-linecap="round"/>
+          <path d="M96,30L240,30" stroke="#ffffff" stroke-opacity="0.85" stroke-width="7" stroke-linecap="round"/>
+          <path d="M262,31C282,33 294,48 312,58" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="7" stroke-linecap="round"/>
+          <path d="M22,64C20,80 24,98 32,108" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="6" stroke-linecap="round"/>
+          <!-- valve -->
+          <circle cx="56" cy="112" r="8" fill="#e9eef5" stroke="#002457" stroke-width="3"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Umbrella in the deck corner (generated panels, see pool.js) -->
+  <svg class="umbrella-shadow" id="umbShadow" viewBox="-200 -200 400 400" width="400" height="400" aria-hidden="true"></svg>
+  <svg class="umbrella" id="umbrella" viewBox="-200 -200 400 400" width="400" height="400" aria-hidden="true">
+    <defs>
+      <radialGradient id="umbShade" cx="0" cy="0" r="180" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#ffffff" stop-opacity="0.25"/>
+        <stop offset="0.7" stop-color="#ffffff" stop-opacity="0"/>
+        <stop offset="1" stop-color="#000000" stop-opacity="0.18"/>
+      </radialGradient>
+      <clipPath id="gcUmb"><circle r="50"/></clipPath>
+    </defs>
+    <g id="umbPanels"></g>
+    <g transform="scale(0.36)">
+      <circle r="58" fill="#ffffff" stroke="#0A1A3F" stroke-opacity="0.2" stroke-width="4"/>
+      <g clip-path="url(#gcUmb)">
+        <path d="M-55,-55H55V-28L50,-28C25,5 -20,18 -50,-2L-55,-2Z" fill="#C9002B"/>
+        <path d="M-55,55H55V-20L50,-20C25,15 -15,30 -50,28L-55,28Z" fill="#004B93"/>
+      </g>
+    </g>
+  </svg>
+
+  <!-- Copy: the headline stays; the offer slides in after the viewer plays. -->
+  <h1 class="headline">What's a<br>pool party<br>without <em>Pepsi?</em></h1>
+
+  <div class="prompt" id="prompt">
+    <p class="prompt-kicker">Grab your remote</p>
+    <p class="prompt-title">Take the float for a spin!</p>
+    <div class="prompt-arrow">&#9664;</div>
+  </div>
+
+  <div class="cta" id="cta">
+    <div class="cta-card">
+      <div class="qr-wrap"><canvas id="qr" width="210" height="210" aria-label="QR code"></canvas></div>
+      <div class="cta-text">
+        <p class="badge">Limited supply</p>
+        <p class="cta-title">Get your own Pepsi bottle pool float</p>
+        <p class="cta-sub">Scan to claim yours</p>
+      </div>
+    </div>
+    <div class="cta-ring"></div>
+  </div>
+
+  <div class="hint">
+    <span><b>&#9664; &#9654;</b>Turn</span><span><b>&#9650; &#9660;</b>Paddle</span><span><b>OK</b>Splash</span><span><b>BACK</b>Exit</span>
+  </div>
+
+  <div id="exitButton" title="Exit"><svg xmlns="http://www.w3.org/2000/svg" width="34" height="30" viewBox="0 0 34 30" fill="none"><path d="M11.5557 2.67676L7.48633 6.57812H21.4648L21.834 6.58301C25.0219 6.66665 27.8712 7.83715 30.3057 10.0566C32.5669 12.1183 33.824 14.3784 33.9688 16.8037L34 16.8047L33.9902 17.9355L34 19.0664H33.9688C33.8243 21.4922 32.5672 23.7525 30.3057 25.8145C27.8712 28.0339 25.0219 29.2044 21.834 29.2881L21.4648 29.293H2.47754V25.585H21.4648C23.8697 25.585 25.9558 24.7624 27.8066 23.0752C29.4103 21.6132 30.1936 20.2076 30.2715 18.8262L30.2773 18.6289L30.2822 17.9355L30.2773 17.2422L30.2715 17.0449C30.1936 15.6636 29.4102 14.2588 27.8066 12.7969C25.9557 11.1094 23.8699 10.2861 21.4648 10.2861H7.06641L11.5605 14.623L8.98535 17.291L0 8.61914L8.99023 0L11.5557 2.67676Z" fill="white"/></svg></div>
+</div>
+<script>// Pepsi Summer Pool Party: settings ad ops can change without touching the scene.
+window.SITE_CONFIG = {
+  // QR target. Overridden by ?short_target_url= / ?qr= / ?target_url= on the page URL.
+  qrUrl: "https://pepsi.com/summer",
+  // The offer slides in this long after the viewer first steers the float.
+  ctaDelayMs: 5000,
+  sound: true
+};
+</script>
+<script>/**
+ * qrcode-generator v1.4.4 (lite) — Byte-mode only, no output renderers.
+ * Original: Copyright (c) 2009 Kazuhiko Arase, MIT License
+ * https://github.com/kazuhikoarase/qrcode-generator
+ *
+ * Stripped for Samsung TV microsite use case:
+ *   - Only Byte mode encoding (URLs)
+ *   - Only matrix generation (isDark/getModuleCount)
+ *   - Removed: createTableTag, createSvgTag, createImgTag, createDataURL,
+ *              createASCII, renderTo2dContext, GIF encoder, Base64 encoder/decoder,
+ *              Numeric/Alphanumeric/Kanji modes, createStringToBytes, UMD wrapper
+ */
+var qrcode = function() {
+
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = [];
+    var _this = {};
+
+    var makeImpl = function(test, maskPattern) {
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1)
+            modules[row][col] = null;
+        }
+        return modules;
+      }(_moduleCount);
+      setupPositionProbePattern(0, 0);
+      setupPositionProbePattern(_moduleCount - 7, 0);
+      setupPositionProbePattern(0, _moduleCount - 7);
+      setupPositionAdjustPattern();
+      setupTimingPattern();
+      setupTypeInfo(test, maskPattern);
+      if (_typeNumber >= 7) setupTypeNumber(test);
+      if (_dataCache == null) _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+      mapData(_dataCache, maskPattern);
+    };
+
+    var setupPositionProbePattern = function(row, col) {
+      for (var r = -1; r <= 7; r += 1) {
+        if (row + r <= -1 || _moduleCount <= row + r) continue;
+        for (var c = -1; c <= 7; c += 1) {
+          if (col + c <= -1 || _moduleCount <= col + c) continue;
+          if ((0 <= r && r <= 6 && (c == 0 || c == 6)) ||
+              (0 <= c && c <= 6 && (r == 0 || r == 6)) ||
+              (2 <= r && r <= 4 && 2 <= c && c <= 4)) {
+            _modules[row + r][col + c] = true;
+          } else {
+            _modules[row + r][col + c] = false;
+          }
+        }
+      }
+    };
+
+    var setupTimingPattern = function() {
+      for (var r = 8; r < _moduleCount - 8; r += 1) {
+        if (_modules[r][6] != null) continue;
+        _modules[r][6] = (r % 2 == 0);
+      }
+      for (var c = 8; c < _moduleCount - 8; c += 1) {
+        if (_modules[6][c] != null) continue;
+        _modules[6][c] = (c % 2 == 0);
+      }
+    };
+
+    var setupPositionAdjustPattern = function() {
+      var pos = QRUtil.getPatternPosition(_typeNumber);
+      for (var i = 0; i < pos.length; i += 1) {
+        for (var j = 0; j < pos.length; j += 1) {
+          var row = pos[i], col = pos[j];
+          if (_modules[row][col] != null) continue;
+          for (var r = -2; r <= 2; r += 1)
+            for (var c = -2; c <= 2; c += 1)
+              _modules[row + r][col + c] = (r == -2 || r == 2 || c == -2 || c == 2 || (r == 0 && c == 0));
+        }
+      }
+    };
+
+    var setupTypeNumber = function(test) {
+      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ((bits >> i) & 1) == 1);
+        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
+      }
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ((bits >> i) & 1) == 1);
+        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+      }
+    };
+
+    var setupTypeInfo = function(test, maskPattern) {
+      var data = (_errorCorrectionLevel << 3) | maskPattern;
+      var bits = QRUtil.getBCHTypeInfo(data);
+      for (var i = 0; i < 15; i += 1) {
+        var mod = (!test && ((bits >> i) & 1) == 1);
+        if (i < 6) _modules[i][8] = mod;
+        else if (i < 8) _modules[i + 1][8] = mod;
+        else _modules[_moduleCount - 15 + i][8] = mod;
+      }
+      for (var i = 0; i < 15; i += 1) {
+        var mod = (!test && ((bits >> i) & 1) == 1);
+        if (i < 8) _modules[8][_moduleCount - i - 1] = mod;
+        else if (i < 9) _modules[8][15 - i - 1 + 1] = mod;
+        else _modules[8][15 - i - 1] = mod;
+      }
+      _modules[_moduleCount - 8][8] = (!test);
+    };
+
+    var mapData = function(data, maskPattern) {
+      var inc = -1, row = _moduleCount - 1, bitIndex = 7, byteIndex = 0;
+      var maskFunc = QRUtil.getMaskFunction(maskPattern);
+      for (var col = _moduleCount - 1; col > 0; col -= 2) {
+        if (col == 6) col -= 1;
+        while (true) {
+          for (var c = 0; c < 2; c += 1) {
+            if (_modules[row][col - c] == null) {
+              var dark = false;
+              if (byteIndex < data.length) dark = (((data[byteIndex] >>> bitIndex) & 1) == 1);
+              if (maskFunc(row, col - c)) dark = !dark;
+              _modules[row][col - c] = dark;
+              bitIndex -= 1;
+              if (bitIndex == -1) { byteIndex += 1; bitIndex = 7; }
+            }
+          }
+          row += inc;
+          if (row < 0 || _moduleCount <= row) { row -= inc; inc = -inc; break; }
+        }
+      }
+    };
+
+    var createBytes = function(buffer, rsBlocks) {
+      var offset = 0, maxDcCount = 0, maxEcCount = 0;
+      var dcdata = new Array(rsBlocks.length), ecdata = new Array(rsBlocks.length);
+      for (var r = 0; r < rsBlocks.length; r += 1) {
+        var dcCount = rsBlocks[r].dataCount;
+        var ecCount = rsBlocks[r].totalCount - dcCount;
+        maxDcCount = Math.max(maxDcCount, dcCount);
+        maxEcCount = Math.max(maxEcCount, ecCount);
+        dcdata[r] = new Array(dcCount);
+        for (var i = 0; i < dcdata[r].length; i += 1)
+          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
+        offset += dcCount;
+        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
+        var modPoly = rawPoly.mod(rsPoly);
+        ecdata[r] = new Array(rsPoly.getLength() - 1);
+        for (var i = 0; i < ecdata[r].length; i += 1) {
+          var modIndex = i + modPoly.getLength() - ecdata[r].length;
+          ecdata[r][i] = (modIndex >= 0) ? modPoly.getAt(modIndex) : 0;
+        }
+      }
+      var totalCodeCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) totalCodeCount += rsBlocks[i].totalCount;
+      var data = new Array(totalCodeCount), index = 0;
+      for (var i = 0; i < maxDcCount; i += 1)
+        for (var r = 0; r < rsBlocks.length; r += 1)
+          if (i < dcdata[r].length) { data[index] = dcdata[r][i]; index += 1; }
+      for (var i = 0; i < maxEcCount; i += 1)
+        for (var r = 0; r < rsBlocks.length; r += 1)
+          if (i < ecdata[r].length) { data[index] = ecdata[r][i]; index += 1; }
+      return data;
+    };
+
+    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
+      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
+      var buffer = qrBitBuffer();
+      for (var i = 0; i < dataList.length; i += 1) {
+        var data = dataList[i];
+        buffer.put(data.getMode(), 4);
+        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber));
+        data.write(buffer);
+      }
+      var totalDataCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) totalDataCount += rsBlocks[i].dataCount;
+      if (buffer.getLengthInBits() > totalDataCount * 8)
+        throw 'code length overflow. (' + buffer.getLengthInBits() + '>' + totalDataCount * 8 + ')';
+      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) buffer.put(0, 4);
+      while (buffer.getLengthInBits() % 8 != 0) buffer.putBit(false);
+      while (true) {
+        if (buffer.getLengthInBits() >= totalDataCount * 8) break;
+        buffer.put(PAD0, 8);
+        if (buffer.getLengthInBits() >= totalDataCount * 8) break;
+        buffer.put(PAD1, 8);
+      }
+      return createBytes(buffer, rsBlocks);
+    };
+
+    // -----------------------------------------------------------------------
+    // Public API (only what the microsite uses)
+    // -----------------------------------------------------------------------
+
+    _this.addData = function(data) {
+      _dataList.push(qr8BitByte(data));
+      _dataCache = null;
+    };
+
+    _this.isDark = function(row, col) {
+      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) throw row + ',' + col;
+      return _modules[row][col];
+    };
+
+    _this.getModuleCount = function() { return _moduleCount; };
+
+    _this.make = function() {
+      if (_typeNumber < 1) {
+        var typeNumber = 1;
+        for (; typeNumber < 40; typeNumber++) {
+          var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, _errorCorrectionLevel);
+          var buffer = qrBitBuffer();
+          for (var i = 0; i < _dataList.length; i++) {
+            var data = _dataList[i];
+            buffer.put(data.getMode(), 4);
+            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber));
+            data.write(buffer);
+          }
+          var totalDataCount = 0;
+          for (var i = 0; i < rsBlocks.length; i++) totalDataCount += rsBlocks[i].dataCount;
+          if (buffer.getLengthInBits() <= totalDataCount * 8) break;
+        }
+        _typeNumber = typeNumber;
+      }
+      makeImpl(false, function() {
+        var minLostPoint = 0, pattern = 0;
+        for (var i = 0; i < 8; i += 1) {
+          makeImpl(true, i);
+          var lostPoint = QRUtil.getLostPoint(_this);
+          if (i == 0 || minLostPoint > lostPoint) { minLostPoint = lostPoint; pattern = i; }
+        }
+        return pattern;
+      }());
+    };
+
+    return _this;
+  };
+
+  // =========================================================================
+  // String-to-bytes conversion (default: Latin1)
+  // =========================================================================
+
+  qrcode.stringToBytesFuncs = {
+    'default': function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) bytes.push(s.charCodeAt(i) & 0xff);
+      return bytes;
+    }
+  };
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['default'];
+
+  // =========================================================================
+  // Constants
+  // =========================================================================
+
+  var QRMode = { MODE_8BIT_BYTE: 1 << 2 };
+  var QRErrorCorrectionLevel = { L: 1, M: 0, Q: 3, H: 2 };
+
+  // =========================================================================
+  // QRUtil — BCH codes, pattern positions, mask functions, penalty scoring
+  // =========================================================================
+
+  var QRUtil = function() {
+    var PATTERN_POSITION_TABLE = [
+      [],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],
+      [6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],
+      [6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],
+      [6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],
+      [6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],
+      [6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],
+      [6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]
+    ];
+    var G15 = 1335, G18 = 7973, G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+    var _this = {};
+    var getBCHDigit = function(data) { var d = 0; while (data != 0) { d += 1; data >>>= 1; } return d; };
+
+    _this.getBCHTypeInfo = function(data) {
+      var d = data << 10;
+      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15)));
+      return ((data << 10) | d) ^ G15_MASK;
+    };
+    _this.getBCHTypeNumber = function(data) {
+      var d = data << 12;
+      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18)));
+      return (data << 12) | d;
+    };
+    _this.getPatternPosition = function(typeNumber) { return PATTERN_POSITION_TABLE[typeNumber - 1]; };
+    _this.getMaskFunction = function(maskPattern) {
+      switch (maskPattern) {
+      case 0: return function(i, j) { return (i + j) % 2 == 0; };
+      case 1: return function(i, j) { return i % 2 == 0; };
+      case 2: return function(i, j) { return j % 3 == 0; };
+      case 3: return function(i, j) { return (i + j) % 3 == 0; };
+      case 4: return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3)) % 2 == 0; };
+      case 5: return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
+      case 6: return function(i, j) { return ((i * j) % 2 + (i * j) % 3) % 2 == 0; };
+      case 7: return function(i, j) { return ((i * j) % 3 + (i + j) % 2) % 2 == 0; };
+      default: throw 'bad maskPattern:' + maskPattern;
+      }
+    };
+    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+      var a = qrPolynomial([1], 0);
+      for (var i = 0; i < errorCorrectLength; i += 1) a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0));
+      return a;
+    };
+    _this.getLengthInBits = function(mode, type) {
+      // Only MODE_8BIT_BYTE is used
+      if (1 <= type && type < 10) return 8;
+      else if (type < 27) return 16;
+      else if (type < 41) return 16;
+      else throw 'type:' + type;
+    };
+    _this.getLostPoint = function(qrcode) {
+      var moduleCount = qrcode.getModuleCount(), lostPoint = 0;
+      // LEVEL 1
+      for (var row = 0; row < moduleCount; row += 1)
+        for (var col = 0; col < moduleCount; col += 1) {
+          var sameCount = 0, dark = qrcode.isDark(row, col);
+          for (var r = -1; r <= 1; r += 1) {
+            if (row + r < 0 || moduleCount <= row + r) continue;
+            for (var c = -1; c <= 1; c += 1) {
+              if (col + c < 0 || moduleCount <= col + c) continue;
+              if (r == 0 && c == 0) continue;
+              if (dark == qrcode.isDark(row + r, col + c)) sameCount += 1;
+            }
+          }
+          if (sameCount > 5) lostPoint += (3 + sameCount - 5);
+        }
+      // LEVEL 2
+      for (var row = 0; row < moduleCount - 1; row += 1)
+        for (var col = 0; col < moduleCount - 1; col += 1) {
+          var count = 0;
+          if (qrcode.isDark(row, col)) count += 1;
+          if (qrcode.isDark(row + 1, col)) count += 1;
+          if (qrcode.isDark(row, col + 1)) count += 1;
+          if (qrcode.isDark(row + 1, col + 1)) count += 1;
+          if (count == 0 || count == 4) lostPoint += 3;
+        }
+      // LEVEL 3
+      for (var row = 0; row < moduleCount; row += 1)
+        for (var col = 0; col < moduleCount - 6; col += 1)
+          if (qrcode.isDark(row, col) && !qrcode.isDark(row, col + 1) && qrcode.isDark(row, col + 2) &&
+              qrcode.isDark(row, col + 3) && qrcode.isDark(row, col + 4) && !qrcode.isDark(row, col + 5) &&
+              qrcode.isDark(row, col + 6)) lostPoint += 40;
+      for (var col = 0; col < moduleCount; col += 1)
+        for (var row = 0; row < moduleCount - 6; row += 1)
+          if (qrcode.isDark(row, col) && !qrcode.isDark(row + 1, col) && qrcode.isDark(row + 2, col) &&
+              qrcode.isDark(row + 3, col) && qrcode.isDark(row + 4, col) && !qrcode.isDark(row + 5, col) &&
+              qrcode.isDark(row + 6, col)) lostPoint += 40;
+      // LEVEL 4
+      var darkCount = 0;
+      for (var col = 0; col < moduleCount; col += 1)
+        for (var row = 0; row < moduleCount; row += 1)
+          if (qrcode.isDark(row, col)) darkCount += 1;
+      lostPoint += Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5 * 10;
+      return lostPoint;
+    };
+    return _this;
+  }();
+
+  // =========================================================================
+  // QRMath — Galois Field GF(2^8) arithmetic for Reed-Solomon
+  // =========================================================================
+
+  var QRMath = function() {
+    var EXP_TABLE = new Array(256), LOG_TABLE = new Array(256);
+    for (var i = 0; i < 8; i += 1) EXP_TABLE[i] = 1 << i;
+    for (var i = 8; i < 256; i += 1) EXP_TABLE[i] = EXP_TABLE[i-4] ^ EXP_TABLE[i-5] ^ EXP_TABLE[i-6] ^ EXP_TABLE[i-8];
+    for (var i = 0; i < 255; i += 1) LOG_TABLE[EXP_TABLE[i]] = i;
+    var _this = {};
+    _this.glog = function(n) { if (n < 1) throw 'glog(' + n + ')'; return LOG_TABLE[n]; };
+    _this.gexp = function(n) { while (n < 0) n += 255; while (n >= 256) n -= 255; return EXP_TABLE[n]; };
+    return _this;
+  }();
+
+  // =========================================================================
+  // qrPolynomial — polynomial operations over GF(2^8)
+  // =========================================================================
+
+  function qrPolynomial(num, shift) {
+    if (typeof num.length == 'undefined') throw num.length + '/' + shift;
+    var _num = function() {
+      var offset = 0;
+      while (offset < num.length && num[offset] == 0) offset += 1;
+      var _num = new Array(num.length - offset + shift);
+      for (var i = 0; i < num.length - offset; i += 1) _num[i] = num[i + offset];
+      return _num;
+    }();
+    var _this = {};
+    _this.getAt = function(index) { return _num[index]; };
+    _this.getLength = function() { return _num.length; };
+    _this.multiply = function(e) {
+      var num = new Array(_this.getLength() + e.getLength() - 1);
+      for (var i = 0; i < _this.getLength(); i += 1)
+        for (var j = 0; j < e.getLength(); j += 1)
+          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i)) + QRMath.glog(e.getAt(j)));
+      return qrPolynomial(num, 0);
+    };
+    _this.mod = function(e) {
+      if (_this.getLength() - e.getLength() < 0) return _this;
+      var ratio = QRMath.glog(_this.getAt(0)) - QRMath.glog(e.getAt(0));
+      var num = new Array(_this.getLength());
+      for (var i = 0; i < _this.getLength(); i += 1) num[i] = _this.getAt(i);
+      for (var i = 0; i < e.getLength(); i += 1) num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i)) + ratio);
+      return qrPolynomial(num, 0).mod(e);
+    };
+    return _this;
+  }
+
+  // =========================================================================
+  // QRRSBlock — Reed-Solomon block configuration table (QR versions 1-40)
+  // =========================================================================
+
+  var QRRSBlock = function() {
+    var RS_BLOCK_TABLE = [
+      // Version 1: L, M, Q, H
+      [1,26,19],[1,26,16],[1,26,13],[1,26,9],
+      // Version 2
+      [1,44,34],[1,44,28],[1,44,22],[1,44,16],
+      // Version 3
+      [1,70,55],[1,70,44],[2,35,17],[2,35,13],
+      // Version 4
+      [1,100,80],[2,50,32],[2,50,24],[4,25,9],
+      // Version 5
+      [1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],
+      // Version 6
+      [2,86,68],[4,43,27],[4,43,19],[4,43,15],
+      // Version 7
+      [2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],
+      // Version 8
+      [2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],
+      // Version 9
+      [2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],
+      // Version 10
+      [2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],
+      // Version 11
+      [4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],
+      // Version 12
+      [2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],
+      // Version 13
+      [4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],
+      // Version 14
+      [3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],
+      // Version 15
+      [5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],
+      // Version 16
+      [5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],
+      // Version 17
+      [1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],
+      // Version 18
+      [5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],
+      // Version 19
+      [3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],
+      // Version 20
+      [3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],
+      // Version 21
+      [4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],
+      // Version 22
+      [2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],
+      // Version 23
+      [4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],
+      // Version 24
+      [6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],
+      // Version 25
+      [8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],
+      // Version 26
+      [10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],
+      // Version 27
+      [8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],
+      // Version 28
+      [3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],
+      // Version 29
+      [7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],
+      // Version 30
+      [5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],
+      // Version 31
+      [13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],
+      // Version 32
+      [17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],
+      // Version 33
+      [17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],
+      // Version 34
+      [13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],
+      // Version 35
+      [12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],
+      // Version 36
+      [6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],
+      // Version 37
+      [17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],
+      // Version 38
+      [4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],
+      // Version 39
+      [20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],
+      // Version 40
+      [19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]
+    ];
+    var qrRSBlock = function(totalCount, dataCount) { return { totalCount: totalCount, dataCount: dataCount }; };
+    var _this = {};
+    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+      var rsBlock = (function(t, e) {
+        switch(e) {
+        case 1: return RS_BLOCK_TABLE[(t-1)*4+0];
+        case 0: return RS_BLOCK_TABLE[(t-1)*4+1];
+        case 3: return RS_BLOCK_TABLE[(t-1)*4+2];
+        case 2: return RS_BLOCK_TABLE[(t-1)*4+3];
+        }
+      })(typeNumber, errorCorrectionLevel);
+      if (typeof rsBlock == 'undefined') throw 'bad rs block @ typeNumber:' + typeNumber + '/errorCorrectionLevel:' + errorCorrectionLevel;
+      var length = rsBlock.length / 3, list = [];
+      for (var i = 0; i < length; i += 1) {
+        var count = rsBlock[i*3+0], totalCount = rsBlock[i*3+1], dataCount = rsBlock[i*3+2];
+        for (var j = 0; j < count; j += 1) list.push(qrRSBlock(totalCount, dataCount));
+      }
+      return list;
+    };
+    return _this;
+  }();
+
+  // =========================================================================
+  // qrBitBuffer — bit-level buffer for QR data encoding
+  // =========================================================================
+
+  var qrBitBuffer = function() {
+    var _buffer = [], _length = 0, _this = {};
+    _this.getBuffer = function() { return _buffer; };
+    _this.getAt = function(index) { return ((_buffer[Math.floor(index/8)] >>> (7-index%8)) & 1) == 1; };
+    _this.put = function(num, length) { for (var i = 0; i < length; i += 1) _this.putBit(((num >>> (length-i-1)) & 1) == 1); };
+    _this.getLengthInBits = function() { return _length; };
+    _this.putBit = function(bit) {
+      var bufIndex = Math.floor(_length / 8);
+      if (_buffer.length <= bufIndex) _buffer.push(0);
+      if (bit) _buffer[bufIndex] |= (0x80 >>> (_length % 8));
+      _length += 1;
+    };
+    return _this;
+  };
+
+  // =========================================================================
+  // qr8BitByte — Byte mode data encoder (the only mode used by microsite)
+  // =========================================================================
+
+  var qr8BitByte = function(data) {
+    var _mode = QRMode.MODE_8BIT_BYTE;
+    var _bytes = qrcode.stringToBytes(data);
+    var _this = {};
+    _this.getMode = function() { return _mode; };
+    _this.getLength = function() { return _bytes.length; };
+    _this.write = function(buffer) { for (var i = 0; i < _bytes.length; i += 1) buffer.put(_bytes[i], 8); };
+    return _this;
+  };
+
+  return qrcode;
+}();
+
+// ===========================================================================
+// UTF-8 multibyte support (needed for non-ASCII URL parameters)
+// ===========================================================================
+
+qrcode.stringToBytesFuncs['UTF-8'] = function(s) {
+  var utf8 = [];
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i);
+    if (c < 0x80) utf8.push(c);
+    else if (c < 0x800) utf8.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+    else if (c < 0xd800 || c >= 0xe000) utf8.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+    else { i++; c = 0x10000 + (((c & 0x3ff) << 10) | (s.charCodeAt(i) & 0x3ff)); utf8.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 0x3f), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f)); }
+  }
+  return utf8;
+};
+
+// Added for the page builder: expose the production library (above, unchanged) as an ES module.
+
+
+window.qrcode = qrcode;
+</script>
+<script>// TV-BOOT — ES5. Remote keys, exit button and reveal for an exported page.
+// Lifted from the Kalshi TV microsite (main: js/app.js "Keys" + "Fonts"), with
+// the Kalshi market, mock and debug code removed. Needs tv-bridge.js first.
+(function () {
+  "use strict";
+
+  // ---------- Keys ----------
+  var lastKey = { code: null, t: 0 };
+  function onKeyDown(evt) {
+    var e = evt || window.event;
+    var code = e.keyCode;
+    var now = Date.now();
+    // Some TVs double-dispatch keydown+keypress (see production _template_init.js).
+    if (code === lastKey.code && now - lastKey.t < 150) return;
+    lastKey = { code: code, t: now };
+
+    var name = window.TvBridge.keyName(code);
+    var exitBtn = document.getElementById("exitButton");
+
+    switch (name) {
+      case "RETURN": window.TvBridge.closeMicrosite("REMOTE_RETURN_BUTTON"); break;
+      case "EXIT":   window.TvBridge.closeMicrosite("REMOTE_EXIT_BUTTON"); break;
+      case "ENTER":
+        if (exitBtn && exitBtn.className.indexOf("selected") !== -1) window.TvBridge.closeMicrosite("PAGE_EXIT_BUTTON");
+        break;
+      case "UP": case "RIGHT": if (exitBtn) exitBtn.className = "selected"; break;
+      case "DOWN": case "LEFT": if (exitBtn) exitBtn.className = ""; break;
+      case "RED": window.location.reload(); break;
+      default: return;
+    }
+    if (e.preventDefault) e.preventDefault();
+  }
+
+  // ---------- Fonts ----------
+  // document.fonts is missing on older Tizen; cap the wait so a slow/blocked
+  // font never holds the screen back.
+  function whenFontsReady(fn) {
+    var done = false;
+    function once() { if (!done) { done = true; fn(); } }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(once);
+    else once();
+    setTimeout(once, 1500);
+  }
+
+  // ---------- Fit check ----------
+  // Tell the editor's Preview how much of the page falls below the 1080px screen.
+  // Only when Preview loads the file with #tv-preview=<editor origin>: on a TV this never
+  // runs, so the ad container gets no messages beyond the ones production already sends.
+  // The message goes only to that origin, never "*".
+  function previewOrigin() {
+    var m = /^#tv-preview=(https?:\/\/[^\s#\/]+)$/.exec(window.location.hash);
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+
+  function reportFit() {
+    var origin = previewOrigin();
+    if (!origin || window.parent === window) return;
+    var screenEl = document.querySelector("[data-tv-screen]");
+    if (!screenEl) return;
+    var bottom = 0, off = [];
+    var blocks = screenEl.querySelectorAll(".block-children > *");
+    for (var i = 0; i < blocks.length; i++) {
+      // Page blocks below the first screen are scrolled to by the page timeline, not cut off.
+      if (blocks[i].closest && blocks[i].closest(".page-block")) continue;
+      var r = blocks[i].getBoundingClientRect();
+      // Rects are in screen pixels after tv-bridge's scale; convert back to 1080p units.
+      var s = window.TvBridge.getScale() || 1;
+      var b = r.bottom / s;
+      if (b > bottom) bottom = b;
+      if (b > 1080 + 1) off.push((blocks[i].innerText || "").split("\n")[0].slice(0, 40) || "(block)");
+    }
+    try {
+      window.parent.postMessage(JSON.stringify({ tvFit: { overflowPx: Math.max(0, Math.round(bottom - 1080)), offScreen: off } }), origin);
+    } catch (e) { /* ignore */ }
+  }
+
+  // new Event() works on Chromium 56; the fallback is for older Orsay browsers.
+  function createEvent(name) {
+    try { return new Event(name); } catch (e) {
+      var evt = document.createEvent("Event");
+      evt.initEvent(name, false, false);
+      return evt;
+    }
+  }
+
+  function boot() {
+    document.addEventListener("keydown", onKeyDown);
+    var exitBtn = document.getElementById("exitButton");
+    if (exitBtn) exitBtn.onclick = function () { window.TvBridge.closeMicrosite("PAGE_EXIT_BUTTON"); };
+
+    // Reveal once the page has rendered (set by the page bundle) and fonts are in.
+    var reveal = function () {
+      whenFontsReady(function () {
+        var el = document.querySelector(".microsite");
+        if (el) el.className += " ready";
+        // Starts the Page timeline (player.tsx), so page 1 gets its full time on screen.
+        window.__pageRevealed = true;
+        window.dispatchEvent(createEvent("page-revealed"));
+        reportFit();
+      });
+    };
+    if (window.__pageRendered) reveal();
+    else window.addEventListener("page-rendered", reveal);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
+<script>// PEPSI SUMMER POOL PARTY — ES5, no dependencies. Chromium 56 (Tizen 4) and up.
+// Needs tv-bridge.js and tv-boot.js (Exit button, RETURN/EXIT, page-revealed) first.
+(function () {
+  "use strict";
+
+  var CONFIG = window.SITE_CONFIG || {};
+  var $ = function (id) { return document.getElementById(id); };
+  var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (fn) { return setTimeout(function () { fn(Date.now()); }, 16); };
+  var now = function () { return (window.performance && performance.now) ? performance.now() : Date.now(); };
+  function setT(el, v) { el.style.webkitTransform = v; el.style.transform = v; }
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+  function addClass(el, c) { if ((" " + el.className + " ").indexOf(" " + c + " ") < 0) el.className = (el.className + " " + c).replace(/^\s+/, ""); }
+  var DEG = Math.PI / 180;
+
+  var micro = document.querySelector(".microsite");
+  var floatEl = $("float"), shadowEl = $("floatShadow"), popEl = $("floatPop");
+
+  // ---------------------------------------------------------------------------
+  // Umbrella: 8 panels in Pepsi red / white / blue, built once.
+  // ---------------------------------------------------------------------------
+  (function buildUmbrella() {
+    var NS = "http://www.w3.org/2000/svg";
+    var R = 170, N = 8;
+    var cols = ["#004B93", "#ffffff", "#C9002B", "#ffffff", "#004B93", "#ffffff", "#C9002B", "#ffffff"];
+    var panels = $("umbPanels"), shadow = $("umbShadow");
+    function pt(a, r) { return (Math.cos(a) * r).toFixed(1) + "," + (Math.sin(a) * r).toFixed(1); }
+    var outline = "";
+    for (var k = 0; k < N; k++) {
+      var a0 = (-112.5 + k * 45) * DEG, a1 = a0 + 45 * DEG, am = a0 + 22.5 * DEG;
+      var p = document.createElementNS(NS, "path");
+      p.setAttribute("d", "M0,0L" + pt(a0, R) + "Q" + pt(am, R * 0.97) + " " + pt(a1, R) + "Z");
+      p.setAttribute("fill", cols[k]);
+      panels.appendChild(p);
+      // Fold shading on one half of each panel.
+      var h = document.createElementNS(NS, "path");
+      h.setAttribute("d", "M0,0L" + pt(am, R * 0.985) + "Q" + pt(am + 11 * DEG, R * 0.98) + " " + pt(a1, R) + "Z");
+      h.setAttribute("fill", "#001a40");
+      h.setAttribute("fill-opacity", "0.09");
+      panels.appendChild(h);
+      var rib = document.createElementNS(NS, "path");
+      rib.setAttribute("d", "M0,0L" + pt(a0, R));
+      rib.setAttribute("stroke", "#0A1A3F");
+      rib.setAttribute("stroke-opacity", "0.18");
+      rib.setAttribute("stroke-width", "3");
+      panels.appendChild(rib);
+      outline += (k === 0 ? "M" + pt(a0, R) : "") + "Q" + pt(am, R * 0.97) + " " + pt(a1, R);
+    }
+    var shade = document.createElementNS(NS, "path");
+    shade.setAttribute("d", outline + "Z");
+    shade.setAttribute("fill", "url(#umbShade)");
+    panels.appendChild(shade);
+    var rim = document.createElementNS(NS, "path");
+    rim.setAttribute("d", outline + "Z");
+    rim.setAttribute("fill", "none");
+    rim.setAttribute("stroke", "#0A1A3F");
+    rim.setAttribute("stroke-opacity", "0.25");
+    rim.setAttribute("stroke-width", "4");
+    panels.appendChild(rim);
+    var sh = document.createElementNS(NS, "path");
+    sh.setAttribute("d", outline + "Z");
+    sh.setAttribute("fill", "#5a3c14");
+    shadow.appendChild(sh);
+  })();
+
+  // ---------------------------------------------------------------------------
+  // Sound: a soft splash from filtered noise (Web Audio, unlocked on first key).
+  // ---------------------------------------------------------------------------
+  var Sound = (function () {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    var ctx = null, buf = null, enabled = !!Ctx && CONFIG.sound !== false;
+    function unlock() {
+      if (!enabled) return;
+      try {
+        if (!ctx) {
+          ctx = new Ctx();
+          buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+          var d = buf.getChannelData(0);
+          for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        }
+        if (ctx.state === "suspended" && ctx.resume) { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); }
+      } catch (e) { enabled = false; }
+    }
+    function splash(level) {
+      if (!ctx || ctx.state === "suspended") return;
+      try {
+        var t = ctx.currentTime;
+        var src = ctx.createBufferSource();
+        src.buffer = buf;
+        var bp = ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.Q.value = 0.8;
+        bp.frequency.setValueAtTime(1800, t);
+        bp.frequency.exponentialRampToValueAtTime(380, t + 0.6);
+        var g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.35 * level, t + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+        src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+        src.start(t, Math.random() * 0.2, 0.75);
+      } catch (e) { /* never break the remote */ }
+    }
+    return { unlock: unlock, splash: splash };
+  })();
+
+  // ---------------------------------------------------------------------------
+  // Water area (microsite coords) and the float's state.
+  // ---------------------------------------------------------------------------
+  var WATER = { x: 96, y: 102, w: 988, h: 876 };
+  var HL = 192, HW = 60;          // half length / half width of the bottle from its pivot
+  var b = { x: -260, y: 246, a: -4, vx: 0, vy: 0, w: 0 };
+  var THRUST = 230, REVERSE = 170, MAX_V = 540;
+  var TURN = 75, MAX_W = 210;
+
+  // Intro: the float drifts in from the left edge and settles near the top-left.
+  var intro = { on: true, t0: 0, dur: 3600, from: { x: -260, y: 262, a: -10 }, to: { x: 330, y: 238, a: 0 } };
+
+  // Ripple pool.
+  var ripples = [], nextRip = 0;
+  (function () {
+    var host = $("ripples");
+    for (var i = 0; i < 20; i++) {
+      var w = document.createElement("div");
+      w.className = "rip";
+      var r = document.createElement("div");
+      r.className = "rip-i";
+      w.appendChild(r);
+      host.appendChild(w);
+      ripples.push({ wrap: w, ring: r });
+    }
+  })();
+  function ripple(x, y, big) {
+    var r = ripples[nextRip];
+    nextRip = (nextRip + 1) % ripples.length;
+    setT(r.wrap, "translate3d(" + (x - WATER.x).toFixed(0) + "px," + (y - WATER.y).toFixed(0) + "px,0)");
+    r.ring.className = "rip-i";
+    void r.ring.offsetWidth; // restart the animation
+    r.ring.className = "rip-i " + (big ? "big" : "small");
+  }
+
+  function splash() {
+    var cx = b.x, cy = b.y;
+    ripple(cx, cy, true);
+    setTimeout(function () { ripple(cx, cy, true); }, 220);
+    setTimeout(function () { ripple(cx + Math.cos(b.a * DEG) * 120, cy + Math.sin(b.a * DEG) * 120, false); }, 120);
+    setTimeout(function () { ripple(cx - Math.cos(b.a * DEG) * 120, cy - Math.sin(b.a * DEG) * 120, false); }, 160);
+    popEl.className = "float-pop";
+    void popEl.offsetWidth;
+    popEl.className = "float-pop pop";
+    Sound.splash(1);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Physics: thrust along the heading, water drag, soft bounces off the walls.
+  // ---------------------------------------------------------------------------
+  var wakeT = 0, sideFlip = 1, lastBump = 0;
+  function physics(dt, t) {
+    var drag = Math.exp(-0.9 * dt);
+    b.vx *= drag; b.vy *= drag;
+    b.w *= Math.exp(-2.4 * dt);
+    b.a += b.w * dt;
+    if (b.a > 180) b.a -= 360; else if (b.a < -180) b.a += 360;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+
+    var c = Math.abs(Math.cos(b.a * DEG)), s = Math.abs(Math.sin(b.a * DEG));
+    var ex = HL * c + HW * s + 6, ey = HL * s + HW * c + 6;
+    var minX = WATER.x + ex, maxX = WATER.x + WATER.w - ex;
+    var minY = WATER.y + ey, maxY = WATER.y + WATER.h - ey;
+    var hit = 0;
+    if (b.x < minX) { b.x = minX; if (b.vx < 0) { hit = -b.vx; b.vx = -b.vx * 0.45; } }
+    if (b.x > maxX) { b.x = maxX; if (b.vx > 0) { hit = b.vx; b.vx = -b.vx * 0.45; } }
+    if (b.y < minY) { b.y = minY; if (b.vy < 0) { hit = -b.vy; b.vy = -b.vy * 0.45; } }
+    if (b.y > maxY) { b.y = maxY; if (b.vy > 0) { hit = b.vy; b.vy = -b.vy * 0.45; } }
+    if (hit > 90 && t - lastBump > 400) {
+      lastBump = t;
+      // Glancing off a wall turns the float a little, like it would on water.
+      b.w += (Math.random() < 0.5 ? -1 : 1) * Math.min(80, hit * 0.2);
+      ripple(b.x + Math.cos(b.a * DEG) * HL * 0.6, b.y + Math.sin(b.a * DEG) * HL * 0.6, false);
+      Sound.splash(Math.min(0.6, hit / 600));
+    }
+  }
+
+  function wake(dt, vx, vy, w) {
+    var speed = Math.sqrt(vx * vx + vy * vy);
+    wakeT += dt * 1000;
+    var cs = Math.cos(b.a * DEG), sn = Math.sin(b.a * DEG);
+    if (speed > 35) {
+      var every = clamp(320 - speed * 0.45, 110, 320);
+      if (wakeT >= every) {
+        wakeT = 0;
+        var dir = (vx * cs + vy * sn) >= 0 ? -1 : 1; // stern when going forward, bow in reverse
+        sideFlip = -sideFlip;
+        ripple(b.x + cs * HL * 0.95 * dir - sn * 22 * sideFlip, b.y + sn * HL * 0.95 * dir + cs * 22 * sideFlip, false);
+      }
+    } else if (Math.abs(w) > 30) {
+      if (wakeT >= 260) {
+        wakeT = 0;
+        sideFlip = -sideFlip;
+        ripple(b.x + cs * HL * 0.7 * sideFlip, b.y + sn * HL * 0.7 * sideFlip, false);
+      }
+    }
+  }
+
+  function render() {
+    var a = b.a.toFixed(2);
+    setT(floatEl, "translate3d(" + (b.x - 200).toFixed(1) + "px," + (b.y - 75).toFixed(1) + "px,0) rotate(" + a + "deg)");
+    setT(shadowEl, "translate3d(" + (b.x - WATER.x - 200 + 22).toFixed(1) + "px," + (b.y - WATER.y - 75 + 32).toFixed(1) + "px,0) rotate(" + a + "deg)");
+  }
+
+  function easeOut(p) { p = clamp(p, 0, 1); return 1 - Math.pow(1 - p, 3); }
+
+  var lastFrame = 0, prev = { x: b.x, y: b.y, a: b.a };
+  function step() {
+    var t = now();
+    var dt = Math.min(0.1, lastFrame ? (t - lastFrame) / 1000 : 1 / 60);
+    lastFrame = t;
+    if (dt <= 0) return;
+    if (intro.on) {
+      var p = easeOut((t - intro.t0) / intro.dur);
+      b.x = intro.from.x + (intro.to.x - intro.from.x) * p;
+      b.y = intro.from.y + (intro.to.y - intro.from.y) * p;
+      b.a = intro.from.a + (intro.to.a - intro.from.a) * p;
+      var ivx = (b.x - prev.x) / dt, ivy = (b.y - prev.y) / dt;
+      if (b.x > -60) wake(dt, ivx, ivy, 0);
+      if (p >= 1) { intro.on = false; b.vx = 0; b.vy = 0; }
+    } else {
+      // A lazy pool current so the float never sits perfectly still.
+      b.w += Math.sin(t / 2600) * 1.5 * dt;
+      physics(dt, t);
+      wake(dt, b.vx, b.vy, b.w);
+    }
+    prev.x = b.x; prev.y = b.y; prev.a = b.a;
+    render();
+  }
+  function tick() { step(); raf(tick); }
+
+  // ---------------------------------------------------------------------------
+  // QR call to action.
+  // ---------------------------------------------------------------------------
+  function qrTarget() {
+    var params = (window.TvBridge && window.TvBridge.params) || {};
+    var names = ["short_target_url", "qr", "target_url"];
+    for (var i = 0; i < names.length; i++) {
+      var v = params[names[i]];
+      if (v && /^https?:\/\//i.test(v)) return v;
+    }
+    return CONFIG.qrUrl || "https://pepsi.com/summer";
+  }
+  function drawQr(canvas, text) {
+    if (!window.qrcode || !canvas.getContext) return;
+    var qr = window.qrcode(0, "M");
+    qr.addData(text);
+    qr.make();
+    var n = qr.getModuleCount(), quiet = 2;
+    var px = Math.round(210 * Math.max(1, window.devicePixelRatio || 1));
+    canvas.width = px; canvas.height = px;
+    var ctx = canvas.getContext("2d");
+    var mod = px / (n + quiet * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, px, px);
+    ctx.fillStyle = "#0A1A3F";
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        if (!qr.isDark(r, c)) continue;
+        var x = Math.round((c + quiet) * mod), y = Math.round((r + quiet) * mod);
+        ctx.fillRect(x, y, Math.round((c + quiet + 1) * mod) - x, Math.round((r + quiet + 1) * mod) - y);
+      }
+    }
+  }
+
+  // The offer only slides in once the viewer has played with the float.
+  var ctaTimer = null, ctaShown = false;
+  function armCta() {
+    if (ctaTimer || ctaShown) return;
+    var delay = typeof CONFIG.ctaDelayMs === "number" ? CONFIG.ctaDelayMs : 5000;
+    ctaTimer = setTimeout(function () { ctaShown = true; addClass(micro, "show-cta"); }, delay);
+  }
+
+  var started = false;
+  function start() {
+    if (started) return;
+    started = true;
+    drawQr($("qr"), qrTarget());
+    intro.t0 = now();
+    lastFrame = 0;
+    raf(tick);
+  }
+  // Some webviews throttle requestAnimationFrame; a slow timer keeps the water moving.
+  setInterval(function () { if (started && now() - lastFrame > 120) step(); }, 100);
+
+  // ---------------------------------------------------------------------------
+  // Remote: arrows steer the float, OK splashes. RETURN/EXIT/RED stay with tv-boot.
+  // ---------------------------------------------------------------------------
+  function onKey(name) {
+    Sound.unlock();
+    if (!started) start();
+    if (intro.on) { intro.on = false; b.vx = (b.x - prev.x) * 30; b.vy = 0; } // take over mid-drift
+    var cs = Math.cos(b.a * DEG), sn = Math.sin(b.a * DEG);
+    var sp;
+    switch (name) {
+      case "UP":
+        b.vx += cs * THRUST; b.vy += sn * THRUST;
+        break;
+      case "DOWN":
+        b.vx -= cs * REVERSE; b.vy -= sn * REVERSE;
+        break;
+      case "LEFT":  b.w = clamp(b.w - TURN, -MAX_W, MAX_W); break;
+      case "RIGHT": b.w = clamp(b.w + TURN, -MAX_W, MAX_W); break;
+      case "ENTER": splash(); break;
+      default: return false;
+    }
+    sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+    if (sp > MAX_V) { b.vx *= MAX_V / sp; b.vy *= MAX_V / sp; }
+    if (name === "UP" || name === "DOWN") ripple(b.x - cs * HL * (name === "UP" ? 0.9 : -0.9), b.y - sn * HL * (name === "UP" ? 0.9 : -0.9), false);
+    armCta();
+    return true;
+  }
+
+  var SCENE_KEYS = { UP: 1, DOWN: 1, LEFT: 1, RIGHT: 1, ENTER: 1 };
+  var lastCode = null, lastAt = 0;
+  function stop(e) {
+    if (e.preventDefault) e.preventDefault();
+    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+    if (e.stopPropagation) e.stopPropagation();
+  }
+  window.addEventListener("keydown", function (evt) {
+    var e = evt || window.event;
+    var name = window.TvBridge && window.TvBridge.keyName ? window.TvBridge.keyName(e.keyCode) : null;
+    if (!name || !SCENE_KEYS[name]) return; // RETURN, EXIT, RED: tv-boot handles them
+    var t = now();
+    if (e.keyCode === lastCode && t - lastAt < 150) { stop(e); return; } // TV double-dispatch
+    lastCode = e.keyCode; lastAt = t;
+    if (onKey(name)) stop(e);
+  }, true);
+
+  render();
+  window.__pageRendered = true;
+  if (window.__pageRevealed) start();
+  else window.addEventListener("page-revealed", start);
+  try { window.dispatchEvent(new Event("page-rendered")); } catch (e) {
+    var ev = document.createEvent("Event"); ev.initEvent("page-rendered", false, false); window.dispatchEvent(ev);
+  }
+  setTimeout(start, 2500);
+})();
+</script>
+</body>
+</html>

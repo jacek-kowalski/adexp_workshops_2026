@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
+<meta http-equiv="expires" content="0"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fidelity index funds: Where is your money?</title>
+<style>.microsite{visibility:hidden}.microsite.ready{visibility:visible}</style>
+<style>/*
+ * TV platform frame, from the Kalshi TV microsite (main: css/kalshi.css), which
+ * mirrors the production v1 microsite template. Only the platform rules are kept:
+ * the 1920x1080 scaled canvas, the House_OnKey focus sink and the exit button.
+ * Kalshi's own fonts, colors and market layout are left out.
+ * Avoids flex `gap` (unsupported on older Tizen Chromium); uses -webkit- fallbacks.
+ */
+
+html, body {
+  margin: 0; width: 100%; height: 100%;
+  overflow: hidden;
+}
+
+#House_OnKey { position: absolute; left: -9999px; }
+
+.microsite {
+  position: absolute; top: 0; left: 0;
+  width: 1920px; height: 1080px;
+  -webkit-transform-origin: top left; transform-origin: top left;
+  overflow: hidden;
+  z-index: 1;
+}
+
+/* Fade in once scaled and populated (visibility itself is set inline in the <head>). */
+.microsite { opacity: 0; -webkit-transition: opacity 0.35s ease-out; transition: opacity 0.35s ease-out; }
+.microsite.ready { opacity: 1; }
+
+/* ---------- Exit button (identical spec to production) ---------- */
+#exitButton {
+  position: absolute; top: 32px; right: 32px;
+  width: 56px; height: 56px;
+  background-color: rgba(60,60,60,0.7);
+  border-radius: 50%;
+  display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center;
+  z-index: 100; cursor: pointer;
+  box-sizing: border-box;
+}
+#exitButton svg { display: block; width: 28px; height: 25px; pointer-events: none; }
+#exitButton.selected {
+  background-color: rgba(100,100,100,0.9);
+  border: 3px solid #fff;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  -webkit-transform: scale(1.1); transform: scale(1.1);
+}
+</style>
+<style>/* Fidelity index funds: TV microsite. Brand: Fidelity Green #368727, Ink #141414,
+   Warm Cream #f9f7f5, Stone Grey #525150, Warm Divider #e6e4e1.
+   Fidelity Slab is proprietary and not supplied; headlines fall back to a light sans
+   (system slabs on TVs only ship in heavy weights, which the brand avoids). */
+
+.microsite {
+  background: #f9f7f5;
+  color: #141414;
+  font-family: "Fidelity Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+.microsite p, .microsite h1, .microsite h2 { margin: 0; }
+.slab {
+  font-family: "Fidelity Slab", "Helvetica Neue", "SamsungOne", Roboto, Helvetica, Arial, sans-serif;
+  font-weight: 300;
+}
+
+/* ---------- Green header bar + logo ---------- */
+.bar {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 196px;
+  background: #368727;
+}
+.logo { position: absolute; left: 96px; top: 104px; width: 210px; height: 60px; }
+.logo svg { display: block; width: 210px; height: 60px; }
+
+/* ---------- Year timeline (in the bar) ---------- */
+.timeline { position: absolute; left: 1060px; top: 100px; width: 704px; height: 80px; }
+.tl-track {
+  position: absolute; left: 0; top: 62px; width: 704px; height: 6px;
+  background: rgba(255,255,255,0.32); border-radius: 3px; overflow: hidden;
+}
+.tl-fill {
+  position: absolute; left: 0; top: 0; width: 704px; height: 6px; background: #ffffff;
+  -webkit-transform-origin: 0 50%; transform-origin: 0 50%;
+  -webkit-transform: scaleX(0); transform: scaleX(0);
+}
+.tl-node { position: absolute; top: 0; width: 0; height: 80px; }
+.tl-label {
+  position: absolute; left: -80px; top: 0; width: 160px; text-align: center;
+  font-size: 28px; line-height: 34px; font-weight: 600; color: #ffffff;
+  opacity: 0.7;
+  -webkit-transition: opacity 0.4s ease-out; transition: opacity 0.4s ease-out;
+}
+.tl-dot {
+  position: absolute; left: -13px; top: 52px; width: 26px; height: 26px;
+  box-sizing: border-box; border-radius: 50%;
+  background: #368727; border: 4px solid rgba(255,255,255,0.6);
+  -webkit-transition: -webkit-transform 0.35s ease-out; transition: transform 0.35s ease-out;
+}
+.tl-dot:after {
+  content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px;
+  border-radius: 50%; background: #ffffff;
+  opacity: 0; -webkit-transform: scale(0.2); transform: scale(0.2);
+  -webkit-transition: opacity 0.35s ease-out, -webkit-transform 0.35s ease-out;
+  transition: opacity 0.35s ease-out, transform 0.35s ease-out;
+}
+.tl-node.on .tl-label { opacity: 1; }
+.tl-node.on .tl-dot:after { opacity: 1; -webkit-transform: scale(1); transform: scale(1); }
+.tl-node.now .tl-dot { border-color: #ffffff; -webkit-transform: scale(1.35); transform: scale(1.35); }
+
+/* ---------- Left column: message ---------- */
+.left { position: absolute; left: 96px; top: 228px; width: 820px; }
+.eyebrow { font-size: 30px; line-height: 36px; font-weight: 700; color: #368727; }
+.headline {
+  margin-top: 8px !important;
+  font-size: 112px; line-height: 116px; letter-spacing: -2px; color: #141414;
+}
+.sub { margin-top: 24px !important; font-size: 38px; line-height: 48px; font-weight: 400; color: #141414; }
+.body { margin-top: 16px !important; font-size: 32px; line-height: 42px; color: #525150; }
+
+/* ---------- CTA card ---------- */
+.cta-card {
+  position: absolute; left: 96px; top: 772px; width: 804px; height: 212px;
+  box-sizing: border-box; background: #ffffff; border: 2px solid #e6e4e1; border-radius: 24px;
+}
+#qr { position: absolute; left: 20px; top: 20px; width: 168px; height: 168px; }
+.cta-text { position: absolute; left: 220px; top: 24px; width: 560px; }
+.pill {
+  display: inline-block; height: 72px; padding: 0 36px; border-radius: 36px;
+  background: #368727; color: #ffffff; font-size: 38px; line-height: 72px; font-weight: 700;
+  white-space: nowrap;
+}
+.cta-sub { margin-top: 14px !important; font-size: 32px; line-height: 40px; color: #141414; font-weight: 600; }
+
+/* ---------- Right column: fund cards ---------- */
+.right { position: absolute; left: 1000px; top: 216px; width: 824px; height: 768px; }
+.r-title { font-size: 46px; line-height: 56px; color: #141414; white-space: nowrap; }
+.card {
+  position: absolute; left: 0; width: 824px; height: 150px;
+  box-sizing: border-box; background: #ffffff; border: 2px solid #e6e4e1; border-radius: 20px;
+  overflow: hidden;
+}
+.f-name { position: absolute; left: 28px; top: 14px; font-size: 28px; line-height: 34px; font-weight: 700; color: #141414; white-space: nowrap; }
+.f-rate { position: absolute; left: 28px; top: 48px; font-size: 24px; line-height: 30px; color: #525150; white-space: nowrap; }
+.f-row { position: absolute; left: 26px; top: 80px; height: 56px; white-space: nowrap; }
+.f-val {
+  display: inline-block; vertical-align: middle;
+  font-size: 52px; line-height: 56px; color: #141414; letter-spacing: -1px;
+}
+.f-pct {
+  display: inline-block; vertical-align: middle; margin-left: 14px;
+  height: 38px; padding: 0 14px; border-radius: 19px;
+  background: #368727; color: #ffffff; font-size: 26px; line-height: 38px; font-weight: 700;
+}
+.f-pct.neg { background: #525150; }
+
+.chart { position: absolute; left: 378px; top: 14px; width: 412px; height: 118px; overflow: hidden; }
+.chart svg { position: absolute; left: 0; top: 0; display: block; }
+.cover {
+  position: absolute; left: 0; top: 0; width: 440px; height: 118px; background: #ffffff;
+  -webkit-transform: translate3d(0,0,0); transform: translate3d(0,0,0);
+}
+.dot-layer { position: absolute; left: 378px; top: 14px; width: 412px; height: 118px; }
+.dot {
+  position: absolute; left: -10px; top: -10px; width: 20px; height: 20px;
+  box-sizing: border-box; border-radius: 50%; background: #368727; border: 4px solid #ffffff;
+  -webkit-transform: translate3d(0,100px,0); transform: translate3d(0,100px,0);
+}
+
+.foot { position: absolute; left: 0; top: 740px; font-size: 24px; line-height: 28px; color: #525150; white-space: nowrap; }
+
+/* ---------- Intro reveal (opacity/transform transitions only) ---------- */
+.in {
+  opacity: 0;
+  -webkit-transform: translate3d(0,28px,0); transform: translate3d(0,28px,0);
+  -webkit-transition: opacity 0.7s ease-out, -webkit-transform 0.7s ease-out;
+  transition: opacity 0.7s ease-out, transform 0.7s ease-out;
+}
+.card.in { -webkit-transform: translate3d(60px,0,0); transform: translate3d(60px,0,0); }
+.go .in { opacity: 1; -webkit-transform: translate3d(0,0,0); transform: translate3d(0,0,0); }
+.go .eyebrow { -webkit-transition-delay: 0.05s; transition-delay: 0.05s; }
+.go .headline { -webkit-transition-delay: 0.15s; transition-delay: 0.15s; }
+.go .sub { -webkit-transition-delay: 0.3s; transition-delay: 0.3s; }
+.go .body { -webkit-transition-delay: 0.42s; transition-delay: 0.42s; }
+.go .cta-card { -webkit-transition-delay: 0.6s; transition-delay: 0.6s; }
+.go .r-title { -webkit-transition-delay: 0.25s; transition-delay: 0.25s; }
+.go .card.c0 { -webkit-transition-delay: 0.4s; transition-delay: 0.4s; }
+.go .card.c1 { -webkit-transition-delay: 0.5s; transition-delay: 0.5s; }
+.go .card.c2 { -webkit-transition-delay: 0.6s; transition-delay: 0.6s; }
+.go .card.c3 { -webkit-transition-delay: 0.7s; transition-delay: 0.7s; }
+.go .foot { -webkit-transition-delay: 0.9s; transition-delay: 0.9s; }
+</style>
+<script>if(typeof globalThis==="undefined"){window.globalThis=window;}</script>
+<script>// TV-BRIDGE — ES5
+// The TV-specific plumbing lifted from the production microsite template
+// (rtb-trader packs/microsites/.../templates/v1):
+//   - 1920x1080 canvas scaled to the screen            (microsite.html.erb scaleMicrosite)
+//   - query-string parsing into window._ms.params     (_hydrator.js parseParams)
+//   - native 1080p/4K background selection            (_hydrator.js applyNativeBackground)
+//   - Tizen / Orsay ad-container postMessage bridge   (_platform_adapter.js)
+//   - remote-control key codes                        (_template_init.js onKeyDown)
+(function () {
+  "use strict";
+
+  var BACKGROUND_UHD_BREAKPOINT_PX = 2560;
+  var BACKGROUNDS = {
+    fhd: "img/bg_1920x1080.jpg",
+    uhd: "img/bg_3840x2160.jpg"
+  };
+
+  // ---------- Query params ----------
+  // rtb-delivery appends info/gdpr/deviceModel/... macros plus the ad-agent's
+  // own querystring when it redirects a click_to_microsite (clicktype 4).
+  function parseParams() {
+    var params = {};
+    var search = window.location.search;
+    if (!search || search.length < 2) return params;
+    var pairs = search.substring(1).split("&");
+    for (var i = 0; i < pairs.length; i++) {
+      var idx = pairs[i].indexOf("=");
+      if (idx > 0) {
+        try {
+          params[decodeURIComponent(pairs[i].substring(0, idx))] =
+            decodeURIComponent(pairs[i].substring(idx + 1).replace(/\+/g, " "));
+        } catch (e) { /* malformed pair — skip */ }
+      }
+    }
+    return params;
+  }
+
+  var params = parseParams();
+
+  // ---------- Platform detection (mirrors _platform_adapter.js) ----------
+  var ua = navigator.userAgent.toLowerCase();
+  var isTizen = ua.indexOf("tizen") >= 0;
+  var isOrsay = ua.indexOf("maple") >= 0 && ua.indexOf("smarttv") >= 0;
+  if (!isTizen && !isOrsay && params.isTizen === "true") isTizen = true;
+  var isOrsayLegacy = isOrsay && typeof parent !== "undefined" && typeof parent.Advertisement !== "undefined";
+  var isOrsay15 = isOrsay && !isOrsayLegacy;
+  var isBrowser = !isTizen && !isOrsay;
+
+  // ---------- Scaling ----------
+  var currentScale = 1;
+  function scaleMicrosite() {
+    var el = document.querySelector(".microsite");
+    if (!el) return;
+    currentScale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    el.style.webkitTransform = "scale(" + currentScale + ")";
+    el.style.transform = "scale(" + currentScale + ")";
+  }
+
+  // ---------- Background ----------
+  function applyNativeBackground() {
+    var el = document.getElementById("micrositeBackground");
+    if (!el) return;
+    var screenWidth = (window.screen && window.screen.width) || window.innerWidth || 1920;
+    var url = screenWidth >= BACKGROUND_UHD_BREAKPOINT_PX ? BACKGROUNDS.uhd : BACKGROUNDS.fhd;
+    if (params.bg) url = params.bg; // ?bg=<url> override for quick art swaps
+    el.style.backgroundImage = 'url("' + url.replace(/["\\]/g, "\\$&") + '")';
+  }
+
+  // ---------- Ad-container bridge ----------
+  if (isTizen) {
+    // Ask the ad container to forward the Return key to us (same as production).
+    setTimeout(function () {
+      window.parent.postMessage('{"registerKey":"Return"}', "*");
+    }, 2000);
+  }
+
+  function focusSink() {
+    var sink = document.getElementById("House_OnKey");
+    if (sink) sink.focus();
+  }
+
+  function closeMicrosite(reason) {
+    window.$KALSHI && window.$KALSHI.log && window.$KALSHI.log("close: " + reason);
+    focusSink();
+    if (isTizen) {
+      setTimeout(function () { window.parent.postMessage('{"close":""}', "*"); }, 300);
+    } else if (isOrsayLegacy) {
+      setTimeout(function () {
+        try {
+          window.$SAMSUNG && window.$SAMSUNG.widgetAPI && window.$SAMSUNG.widgetAPI.sendExitEvent();
+          window.Destroy && window.Destroy();
+        } catch (e) { /* ignore */ }
+      }, 300);
+    } else if (isOrsay15) {
+      setTimeout(function () { window.parent.postMessage('{"close":"1000"}', "*"); }, 300);
+    }
+  }
+
+  function openBrowser(url) {
+    focusSink();
+    var msg = JSON.stringify({ launchBrowser: url });
+    if (isTizen) {
+      window.parent.postMessage(msg, "*");
+      window.parent.postMessage('{"close":""}', "*");
+    } else if (isOrsayLegacy) {
+      parent.Advertisement.goDirectContents("", "WEB_BROWSER", url);
+    } else if (isOrsay15) {
+      window.parent.postMessage('{"close":"5000"}', "*");
+      window.parent.postMessage(msg, "*");
+    }
+  }
+
+  // Key codes: TV remote values first, desktop keyboard equivalents second
+  // (same pairs production uses so the page is testable in a desktop browser).
+  var KEYS = {
+    RETURN: [10009, 88],      // Return / "x"
+    EXIT:   [10182, 45],      // Exit / Insert
+    ENTER:  [13, 29443],
+    UP:     [38, 29460],
+    DOWN:   [40, 29461],
+    LEFT:   [37, 4],
+    RIGHT:  [39, 5],
+    RED:    [403, 82],        // "r"  — reload page
+    GREEN:  [404, 68],        // "d"  — toggle debug overlay
+    YELLOW: [405, 89],        // "y"  — cycle mock scenario
+    BLUE:   [406, 66]         // "b"  — toggle feed pause
+  };
+
+  function keyName(keyCode) {
+    for (var k in KEYS) {
+      if (KEYS.hasOwnProperty(k) && KEYS[k].indexOf(keyCode) !== -1) return k;
+    }
+    return null;
+  }
+
+  window._ms = {
+    params: params,
+    psid: params.psid || params.AG_PSID || params.ag_psid || "",
+    isTizen: isTizen,
+    isOrsay: isOrsay,
+    isOrsayLegacy: isOrsayLegacy,
+    isOrsay15: isOrsay15,
+    isBrowser: isBrowser
+  };
+
+  window.$SAMSUNG = window.$SAMSUNG || {};
+  window.$SAMSUNG.closeMicrosite = closeMicrosite;
+  window.$SAMSUNG.openBrowser = openBrowser;
+
+  window.TvBridge = {
+    params: params,
+    keyName: keyName,
+    getScale: function () { return currentScale; },
+    closeMicrosite: closeMicrosite,
+    openBrowser: openBrowser
+  };
+
+  window.addEventListener("resize", scaleMicrosite);
+  document.addEventListener("DOMContentLoaded", function () {
+    scaleMicrosite();
+    applyNativeBackground();
+  });
+})();
+</script>
+</head>
+<body style="background:#f9f7f5">
+<a id="House_OnKey" href="javascript:void(0);">&nbsp;</a>
+<div class="microsite" id="site">
+
+  <div class="bar"></div>
+  <div class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 143 41" fill="none" width="143" height="41"><g clip-path="url(#clip_web_t5b)" fill="none" stroke="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M0 32.8361H9.06074L11.7685 22.9343H21.246L22.8438 17.1516H13.3656L14.581 12.6445H24.0584L25.8287 6.36377H7.25557L0 32.8361ZM26.8702 11.6514H35.8262L37.2845 6.36377H28.3285L26.8702 11.6514ZM21.0722 32.8361H30.0289L35.3404 13.4964H26.3837L21.0722 32.8361ZM46.5299 19.2435C45.7306 19.2435 44.9327 19.494 44.4818 20.6284C43.8214 22.2601 43.2316 23.8569 43.2316 25.4536C43.2316 26.2 43.7523 26.8378 44.62 26.8378C45.3146 26.8378 45.7655 26.6252 46.1473 26.3776L47.9532 20.0248C47.6405 19.5639 47.0848 19.2435 46.5299 19.2435ZM53.2647 32.8361H44.4818L45.1058 30.6706C43.3348 32.1968 41.5304 33.2962 38.6488 33.2962C35.7323 33.2962 33.893 31.8764 33.893 28.8605C33.893 25.5257 35.1781 20.557 37.0873 17.0803C38.4757 14.4903 40.9747 13.1419 43.9261 13.1419C46.4593 13.1419 48.3343 14.277 49.0638 15.6961L51.5635 6.36377H60.5203L53.2647 32.8361ZM67.2369 20.6284C67.7235 18.6778 68.4872 17.8972 69.5977 17.8972C70.5352 17.8972 71.16 18.2154 71.16 19.2792C71.16 19.6353 71.0218 20.2381 70.9171 20.6284H67.2369ZM66.1961 24.3899H78.5545C79.041 22.7931 79.5269 20.2032 79.5269 19.0316C79.5269 14.2064 75.9165 13.0363 70.3621 13.0363C66.7511 13.0363 62.828 14.17 60.5719 17.1873C58.6962 19.7051 57.2736 24.4605 57.2736 27.3344C57.2736 32.5506 61.4047 33.3304 66.7169 33.3304C70.6392 33.3304 77.0271 31.4512 78.1377 25.951H69.3548C68.8341 27.831 68.2784 28.3283 67.0289 28.3283C65.7794 28.3283 65.7103 27.3344 65.7103 26.9441C65.7103 26.3145 65.8547 25.7473 66.0326 25.0483L66.0329 25.0474L66.0333 25.0456L66.0335 25.0451C66.0857 24.8397 66.1409 24.623 66.1961 24.3899ZM87.5563 32.8361H78.5988L85.8544 6.36377H94.8119L87.5563 32.8361ZM96.2301 11.6514H105.187L106.645 6.36377H97.6884L96.2301 11.6514ZM90.4321 32.8361H99.3903L104.701 13.4964H95.7443L90.4321 32.8361ZM121.289 13.4964L128.659 13.4965L128.52 24.213L133.381 13.4965H142.545L129.492 34.4678C126.923 38.5831 125.152 40.4379 121.542 40.4379L115.427 40.4319L116.856 35.177L116.966 35.171C117.571 35.2052 119.29 35.2677 120.051 34.9213C120.745 34.6053 121.112 33.9683 121.334 32.8361L119.99 17.8608H115.213L113.201 25.2061C113.027 25.774 112.888 26.4832 112.888 26.9441C112.888 27.7952 113.235 28.0807 114.45 28.0807H116.36L115.04 32.8361H107.055C104.417 32.8361 103.41 31.5225 103.41 29.534C103.41 28.7192 103.515 27.8309 103.793 26.8378L108.652 9.20196H117.609L116.428 13.4964H121.289Z" fill="rgb(255, 255, 254)" stroke="none"/><path fill-rule="evenodd" clip-rule="evenodd" d="M133.629 31.0506C133.629 32.2284 134.567 33.1832 135.723 33.1832C136.88 33.1832 137.817 32.2284 137.817 31.0506C137.817 29.8728 136.88 28.918 135.723 28.918C134.567 28.918 133.629 29.8728 133.629 31.0506ZM133.178 31.0506C133.178 29.6219 134.32 28.458 135.723 28.458C137.126 28.458 138.269 29.6219 138.269 31.0506C138.269 32.4793 137.126 33.6432 135.723 33.6432C134.32 33.6432 133.178 32.4793 133.178 31.0506ZM135.287 30.1237V30.8725H135.638C135.935 30.8725 136.262 30.8532 136.262 30.4946C136.262 30.1369 135.935 30.1175 135.638 30.1237H135.287ZM135.818 29.7086C136.448 29.7086 136.744 29.9982 136.744 30.514C136.744 30.9786 136.472 31.2055 136.114 31.2496L136.8 32.3825H136.293L135.638 31.2876H135.287V32.3825H134.828V29.7086H135.818Z" fill="rgb(255, 255, 254)" stroke="none"/></g><defs><clipPath id="clip_web_t5b"><rect width="142.545" height="40" fill="rgb(255, 255, 255)" stroke="none"/></clipPath></defs></svg></div>
+
+  <div class="timeline" id="timeline">
+    <div class="tl-track"><div class="tl-fill" id="tlFill"></div></div>
+    <div class="tl-node" style="left:0px"><span class="tl-label">Year 0</span><span class="tl-dot"></span></div>
+    <div class="tl-node" style="left:176px"><span class="tl-label">Year 5</span><span class="tl-dot"></span></div>
+    <div class="tl-node" style="left:352px"><span class="tl-label">Year 10</span><span class="tl-dot"></span></div>
+    <div class="tl-node" style="left:528px"><span class="tl-label">Year 15</span><span class="tl-dot"></span></div>
+    <div class="tl-node" style="left:704px"><span class="tl-label">Year 20</span><span class="tl-dot"></span></div>
+  </div>
+
+  <div class="left">
+    <p class="eyebrow in">Fidelity index funds</p>
+    <h1 class="headline slab in">Where is<br>your money?</h1>
+    <p class="sub in">If it&rsquo;s sitting still,<br>it could be missing out on growth.</p>
+    <p class="body in">Our advisors can find the best funds<br>to fuel your future.</p>
+  </div>
+
+  <div class="cta-card in">
+    <canvas id="qr" width="172" height="172" aria-label="QR code"></canvas>
+    <div class="cta-text">
+      <div class="pill">Call 1-800-123-1234</div>
+      <p class="cta-sub">or scan to connect with<br>an advisor today.</p>
+    </div>
+  </div>
+
+  <div class="right">
+    <h2 class="r-title slab in">How $10,000 could change your future</h2>
+    <div id="cards"></div>
+    <p class="foot in">Hypothetical example. Assumed returns, not actual fund results.</p>
+  </div>
+
+  <div id="exitButton" title="Exit"><svg xmlns="http://www.w3.org/2000/svg" width="34" height="30" viewBox="0 0 34 30" fill="none"><path d="M11.5557 2.67676L7.48633 6.57812H21.4648L21.834 6.58301C25.0219 6.66665 27.8712 7.83715 30.3057 10.0566C32.5669 12.1183 33.824 14.3784 33.9688 16.8037L34 16.8047L33.9902 17.9355L34 19.0664H33.9688C33.8243 21.4922 32.5672 23.7525 30.3057 25.8145C27.8712 28.0339 25.0219 29.2044 21.834 29.2881L21.4648 29.293H2.47754V25.585H21.4648C23.8697 25.585 25.9558 24.7624 27.8066 23.0752C29.4103 21.6132 30.1936 20.2076 30.2715 18.8262L30.2773 18.6289L30.2822 17.9355L30.2773 17.2422L30.2715 17.0449C30.1936 15.6636 29.4102 14.2588 27.8066 12.7969C25.9557 11.1094 23.8699 10.2861 21.4648 10.2861H7.06641L11.5605 14.623L8.98535 17.291L0 8.61914L8.99023 0L11.5557 2.67676Z" fill="white"/></svg></div>
+</div>
+<script>// Fidelity index funds microsite settings.
+// qrUrl: QR target (?short_target_url / ?qr / ?target_url on the page URL override it).
+// funds: HYPOTHETICAL illustration only. Names are fund categories and rates are
+// assumed average annual returns, not actual Fidelity fund performance.
+// Replace with Fidelity-approved fund names and data before launch.
+window.SITE_CONFIG = {
+  qrUrl: "https://www.fidelity.com/",
+  start: 10000,
+  funds: [
+    { name: "U.S. large-cap index", rate: 0.10, wobble: [[1, -0.05], [3, 0.025], [7, 0.012]] },
+    { name: "Total market index",   rate: 0.09, wobble: [[1, -0.04], [2, 0.03], [5, 0.015]] },
+    { name: "International index",  rate: 0.07, wobble: [[2, -0.05], [3, 0.03], [11, 0.01]] },
+    { name: "Bond index",           rate: 0.04, wobble: [[1, 0.012], [4, -0.008], [9, 0.004]] }
+  ]
+};
+</script>
+<script>/**
+ * qrcode-generator v1.4.4 (lite) — Byte-mode only, no output renderers.
+ * Original: Copyright (c) 2009 Kazuhiko Arase, MIT License
+ * https://github.com/kazuhikoarase/qrcode-generator
+ *
+ * Stripped for Samsung TV microsite use case:
+ *   - Only Byte mode encoding (URLs)
+ *   - Only matrix generation (isDark/getModuleCount)
+ *   - Removed: createTableTag, createSvgTag, createImgTag, createDataURL,
+ *              createASCII, renderTo2dContext, GIF encoder, Base64 encoder/decoder,
+ *              Numeric/Alphanumeric/Kanji modes, createStringToBytes, UMD wrapper
+ */
+var qrcode = function() {
+
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = [];
+    var _this = {};
+
+    var makeImpl = function(test, maskPattern) {
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1)
+            modules[row][col] = null;
+        }
+        return modules;
+      }(_moduleCount);
+      setupPositionProbePattern(0, 0);
+      setupPositionProbePattern(_moduleCount - 7, 0);
+      setupPositionProbePattern(0, _moduleCount - 7);
+      setupPositionAdjustPattern();
+      setupTimingPattern();
+      setupTypeInfo(test, maskPattern);
+      if (_typeNumber >= 7) setupTypeNumber(test);
+      if (_dataCache == null) _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+      mapData(_dataCache, maskPattern);
+    };
+
+    var setupPositionProbePattern = function(row, col) {
+      for (var r = -1; r <= 7; r += 1) {
+        if (row + r <= -1 || _moduleCount <= row + r) continue;
+        for (var c = -1; c <= 7; c += 1) {
+          if (col + c <= -1 || _moduleCount <= col + c) continue;
+          if ((0 <= r && r <= 6 && (c == 0 || c == 6)) ||
+              (0 <= c && c <= 6 && (r == 0 || r == 6)) ||
+              (2 <= r && r <= 4 && 2 <= c && c <= 4)) {
+            _modules[row + r][col + c] = true;
+          } else {
+            _modules[row + r][col + c] = false;
+          }
+        }
+      }
+    };
+
+    var setupTimingPattern = function() {
+      for (var r = 8; r < _moduleCount - 8; r += 1) {
+        if (_modules[r][6] != null) continue;
+        _modules[r][6] = (r % 2 == 0);
+      }
+      for (var c = 8; c < _moduleCount - 8; c += 1) {
+        if (_modules[6][c] != null) continue;
+        _modules[6][c] = (c % 2 == 0);
+      }
+    };
+
+    var setupPositionAdjustPattern = function() {
+      var pos = QRUtil.getPatternPosition(_typeNumber);
+      for (var i = 0; i < pos.length; i += 1) {
+        for (var j = 0; j < pos.length; j += 1) {
+          var row = pos[i], col = pos[j];
+          if (_modules[row][col] != null) continue;
+          for (var r = -2; r <= 2; r += 1)
+            for (var c = -2; c <= 2; c += 1)
+              _modules[row + r][col + c] = (r == -2 || r == 2 || c == -2 || c == 2 || (r == 0 && c == 0));
+        }
+      }
+    };
+
+    var setupTypeNumber = function(test) {
+      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ((bits >> i) & 1) == 1);
+        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
+      }
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ((bits >> i) & 1) == 1);
+        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+      }
+    };
+
+    var setupTypeInfo = function(test, maskPattern) {
+      var data = (_errorCorrectionLevel << 3) | maskPattern;
+      var bits = QRUtil.getBCHTypeInfo(data);
+      for (var i = 0; i < 15; i += 1) {
+        var mod = (!test && ((bits >> i) & 1) == 1);
+        if (i < 6) _modules[i][8] = mod;
+        else if (i < 8) _modules[i + 1][8] = mod;
+        else _modules[_moduleCount - 15 + i][8] = mod;
+      }
+      for (var i = 0; i < 15; i += 1) {
+        var mod = (!test && ((bits >> i) & 1) == 1);
+        if (i < 8) _modules[8][_moduleCount - i - 1] = mod;
+        else if (i < 9) _modules[8][15 - i - 1 + 1] = mod;
+        else _modules[8][15 - i - 1] = mod;
+      }
+      _modules[_moduleCount - 8][8] = (!test);
+    };
+
+    var mapData = function(data, maskPattern) {
+      var inc = -1, row = _moduleCount - 1, bitIndex = 7, byteIndex = 0;
+      var maskFunc = QRUtil.getMaskFunction(maskPattern);
+      for (var col = _moduleCount - 1; col > 0; col -= 2) {
+        if (col == 6) col -= 1;
+        while (true) {
+          for (var c = 0; c < 2; c += 1) {
+            if (_modules[row][col - c] == null) {
+              var dark = false;
+              if (byteIndex < data.length) dark = (((data[byteIndex] >>> bitIndex) & 1) == 1);
+              if (maskFunc(row, col - c)) dark = !dark;
+              _modules[row][col - c] = dark;
+              bitIndex -= 1;
+              if (bitIndex == -1) { byteIndex += 1; bitIndex = 7; }
+            }
+          }
+          row += inc;
+          if (row < 0 || _moduleCount <= row) { row -= inc; inc = -inc; break; }
+        }
+      }
+    };
+
+    var createBytes = function(buffer, rsBlocks) {
+      var offset = 0, maxDcCount = 0, maxEcCount = 0;
+      var dcdata = new Array(rsBlocks.length), ecdata = new Array(rsBlocks.length);
+      for (var r = 0; r < rsBlocks.length; r += 1) {
+        var dcCount = rsBlocks[r].dataCount;
+        var ecCount = rsBlocks[r].totalCount - dcCount;
+        maxDcCount = Math.max(maxDcCount, dcCount);
+        maxEcCount = Math.max(maxEcCount, ecCount);
+        dcdata[r] = new Array(dcCount);
+        for (var i = 0; i < dcdata[r].length; i += 1)
+          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
+        offset += dcCount;
+        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
+        var modPoly = rawPoly.mod(rsPoly);
+        ecdata[r] = new Array(rsPoly.getLength() - 1);
+        for (var i = 0; i < ecdata[r].length; i += 1) {
+          var modIndex = i + modPoly.getLength() - ecdata[r].length;
+          ecdata[r][i] = (modIndex >= 0) ? modPoly.getAt(modIndex) : 0;
+        }
+      }
+      var totalCodeCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) totalCodeCount += rsBlocks[i].totalCount;
+      var data = new Array(totalCodeCount), index = 0;
+      for (var i = 0; i < maxDcCount; i += 1)
+        for (var r = 0; r < rsBlocks.length; r += 1)
+          if (i < dcdata[r].length) { data[index] = dcdata[r][i]; index += 1; }
+      for (var i = 0; i < maxEcCount; i += 1)
+        for (var r = 0; r < rsBlocks.length; r += 1)
+          if (i < ecdata[r].length) { data[index] = ecdata[r][i]; index += 1; }
+      return data;
+    };
+
+    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
+      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
+      var buffer = qrBitBuffer();
+      for (var i = 0; i < dataList.length; i += 1) {
+        var data = dataList[i];
+        buffer.put(data.getMode(), 4);
+        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber));
+        data.write(buffer);
+      }
+      var totalDataCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) totalDataCount += rsBlocks[i].dataCount;
+      if (buffer.getLengthInBits() > totalDataCount * 8)
+        throw 'code length overflow. (' + buffer.getLengthInBits() + '>' + totalDataCount * 8 + ')';
+      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) buffer.put(0, 4);
+      while (buffer.getLengthInBits() % 8 != 0) buffer.putBit(false);
+      while (true) {
+        if (buffer.getLengthInBits() >= totalDataCount * 8) break;
+        buffer.put(PAD0, 8);
+        if (buffer.getLengthInBits() >= totalDataCount * 8) break;
+        buffer.put(PAD1, 8);
+      }
+      return createBytes(buffer, rsBlocks);
+    };
+
+    // -----------------------------------------------------------------------
+    // Public API (only what the microsite uses)
+    // -----------------------------------------------------------------------
+
+    _this.addData = function(data) {
+      _dataList.push(qr8BitByte(data));
+      _dataCache = null;
+    };
+
+    _this.isDark = function(row, col) {
+      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) throw row + ',' + col;
+      return _modules[row][col];
+    };
+
+    _this.getModuleCount = function() { return _moduleCount; };
+
+    _this.make = function() {
+      if (_typeNumber < 1) {
+        var typeNumber = 1;
+        for (; typeNumber < 40; typeNumber++) {
+          var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, _errorCorrectionLevel);
+          var buffer = qrBitBuffer();
+          for (var i = 0; i < _dataList.length; i++) {
+            var data = _dataList[i];
+            buffer.put(data.getMode(), 4);
+            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber));
+            data.write(buffer);
+          }
+          var totalDataCount = 0;
+          for (var i = 0; i < rsBlocks.length; i++) totalDataCount += rsBlocks[i].dataCount;
+          if (buffer.getLengthInBits() <= totalDataCount * 8) break;
+        }
+        _typeNumber = typeNumber;
+      }
+      makeImpl(false, function() {
+        var minLostPoint = 0, pattern = 0;
+        for (var i = 0; i < 8; i += 1) {
+          makeImpl(true, i);
+          var lostPoint = QRUtil.getLostPoint(_this);
+          if (i == 0 || minLostPoint > lostPoint) { minLostPoint = lostPoint; pattern = i; }
+        }
+        return pattern;
+      }());
+    };
+
+    return _this;
+  };
+
+  // =========================================================================
+  // String-to-bytes conversion (default: Latin1)
+  // =========================================================================
+
+  qrcode.stringToBytesFuncs = {
+    'default': function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) bytes.push(s.charCodeAt(i) & 0xff);
+      return bytes;
+    }
+  };
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['default'];
+
+  // =========================================================================
+  // Constants
+  // =========================================================================
+
+  var QRMode = { MODE_8BIT_BYTE: 1 << 2 };
+  var QRErrorCorrectionLevel = { L: 1, M: 0, Q: 3, H: 2 };
+
+  // =========================================================================
+  // QRUtil — BCH codes, pattern positions, mask functions, penalty scoring
+  // =========================================================================
+
+  var QRUtil = function() {
+    var PATTERN_POSITION_TABLE = [
+      [],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],
+      [6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],
+      [6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],
+      [6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],
+      [6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],
+      [6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],
+      [6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]
+    ];
+    var G15 = 1335, G18 = 7973, G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+    var _this = {};
+    var getBCHDigit = function(data) { var d = 0; while (data != 0) { d += 1; data >>>= 1; } return d; };
+
+    _this.getBCHTypeInfo = function(data) {
+      var d = data << 10;
+      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15)));
+      return ((data << 10) | d) ^ G15_MASK;
+    };
+    _this.getBCHTypeNumber = function(data) {
+      var d = data << 12;
+      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18)));
+      return (data << 12) | d;
+    };
+    _this.getPatternPosition = function(typeNumber) { return PATTERN_POSITION_TABLE[typeNumber - 1]; };
+    _this.getMaskFunction = function(maskPattern) {
+      switch (maskPattern) {
+      case 0: return function(i, j) { return (i + j) % 2 == 0; };
+      case 1: return function(i, j) { return i % 2 == 0; };
+      case 2: return function(i, j) { return j % 3 == 0; };
+      case 3: return function(i, j) { return (i + j) % 3 == 0; };
+      case 4: return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3)) % 2 == 0; };
+      case 5: return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
+      case 6: return function(i, j) { return ((i * j) % 2 + (i * j) % 3) % 2 == 0; };
+      case 7: return function(i, j) { return ((i * j) % 3 + (i + j) % 2) % 2 == 0; };
+      default: throw 'bad maskPattern:' + maskPattern;
+      }
+    };
+    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+      var a = qrPolynomial([1], 0);
+      for (var i = 0; i < errorCorrectLength; i += 1) a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0));
+      return a;
+    };
+    _this.getLengthInBits = function(mode, type) {
+      // Only MODE_8BIT_BYTE is used
+      if (1 <= type && type < 10) return 8;
+      else if (type < 27) return 16;
+      else if (type < 41) return 16;
+      else throw 'type:' + type;
+    };
+    _this.getLostPoint = function(qrcode) {
+      var moduleCount = qrcode.getModuleCount(), lostPoint = 0;
+      // LEVEL 1
+      for (var row = 0; row < moduleCount; row += 1)
+        for (var col = 0; col < moduleCount; col += 1) {
+          var sameCount = 0, dark = qrcode.isDark(row, col);
+          for (var r = -1; r <= 1; r += 1) {
+            if (row + r < 0 || moduleCount <= row + r) continue;
+            for (var c = -1; c <= 1; c += 1) {
+              if (col + c < 0 || moduleCount <= col + c) continue;
+              if (r == 0 && c == 0) continue;
+              if (dark == qrcode.isDark(row + r, col + c)) sameCount += 1;
+            }
+          }
+          if (sameCount > 5) lostPoint += (3 + sameCount - 5);
+        }
+      // LEVEL 2
+      for (var row = 0; row < moduleCount - 1; row += 1)
+        for (var col = 0; col < moduleCount - 1; col += 1) {
+          var count = 0;
+          if (qrcode.isDark(row, col)) count += 1;
+          if (qrcode.isDark(row + 1, col)) count += 1;
+          if (qrcode.isDark(row, col + 1)) count += 1;
+          if (qrcode.isDark(row + 1, col + 1)) count += 1;
+          if (count == 0 || count == 4) lostPoint += 3;
+        }
+      // LEVEL 3
+      for (var row = 0; row < moduleCount; row += 1)
+        for (var col = 0; col < moduleCount - 6; col += 1)
+          if (qrcode.isDark(row, col) && !qrcode.isDark(row, col + 1) && qrcode.isDark(row, col + 2) &&
+              qrcode.isDark(row, col + 3) && qrcode.isDark(row, col + 4) && !qrcode.isDark(row, col + 5) &&
+              qrcode.isDark(row, col + 6)) lostPoint += 40;
+      for (var col = 0; col < moduleCount; col += 1)
+        for (var row = 0; row < moduleCount - 6; row += 1)
+          if (qrcode.isDark(row, col) && !qrcode.isDark(row + 1, col) && qrcode.isDark(row + 2, col) &&
+              qrcode.isDark(row + 3, col) && qrcode.isDark(row + 4, col) && !qrcode.isDark(row + 5, col) &&
+              qrcode.isDark(row + 6, col)) lostPoint += 40;
+      // LEVEL 4
+      var darkCount = 0;
+      for (var col = 0; col < moduleCount; col += 1)
+        for (var row = 0; row < moduleCount; row += 1)
+          if (qrcode.isDark(row, col)) darkCount += 1;
+      lostPoint += Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5 * 10;
+      return lostPoint;
+    };
+    return _this;
+  }();
+
+  // =========================================================================
+  // QRMath — Galois Field GF(2^8) arithmetic for Reed-Solomon
+  // =========================================================================
+
+  var QRMath = function() {
+    var EXP_TABLE = new Array(256), LOG_TABLE = new Array(256);
+    for (var i = 0; i < 8; i += 1) EXP_TABLE[i] = 1 << i;
+    for (var i = 8; i < 256; i += 1) EXP_TABLE[i] = EXP_TABLE[i-4] ^ EXP_TABLE[i-5] ^ EXP_TABLE[i-6] ^ EXP_TABLE[i-8];
+    for (var i = 0; i < 255; i += 1) LOG_TABLE[EXP_TABLE[i]] = i;
+    var _this = {};
+    _this.glog = function(n) { if (n < 1) throw 'glog(' + n + ')'; return LOG_TABLE[n]; };
+    _this.gexp = function(n) { while (n < 0) n += 255; while (n >= 256) n -= 255; return EXP_TABLE[n]; };
+    return _this;
+  }();
+
+  // =========================================================================
+  // qrPolynomial — polynomial operations over GF(2^8)
+  // =========================================================================
+
+  function qrPolynomial(num, shift) {
+    if (typeof num.length == 'undefined') throw num.length + '/' + shift;
+    var _num = function() {
+      var offset = 0;
+      while (offset < num.length && num[offset] == 0) offset += 1;
+      var _num = new Array(num.length - offset + shift);
+      for (var i = 0; i < num.length - offset; i += 1) _num[i] = num[i + offset];
+      return _num;
+    }();
+    var _this = {};
+    _this.getAt = function(index) { return _num[index]; };
+    _this.getLength = function() { return _num.length; };
+    _this.multiply = function(e) {
+      var num = new Array(_this.getLength() + e.getLength() - 1);
+      for (var i = 0; i < _this.getLength(); i += 1)
+        for (var j = 0; j < e.getLength(); j += 1)
+          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i)) + QRMath.glog(e.getAt(j)));
+      return qrPolynomial(num, 0);
+    };
+    _this.mod = function(e) {
+      if (_this.getLength() - e.getLength() < 0) return _this;
+      var ratio = QRMath.glog(_this.getAt(0)) - QRMath.glog(e.getAt(0));
+      var num = new Array(_this.getLength());
+      for (var i = 0; i < _this.getLength(); i += 1) num[i] = _this.getAt(i);
+      for (var i = 0; i < e.getLength(); i += 1) num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i)) + ratio);
+      return qrPolynomial(num, 0).mod(e);
+    };
+    return _this;
+  }
+
+  // =========================================================================
+  // QRRSBlock — Reed-Solomon block configuration table (QR versions 1-40)
+  // =========================================================================
+
+  var QRRSBlock = function() {
+    var RS_BLOCK_TABLE = [
+      // Version 1: L, M, Q, H
+      [1,26,19],[1,26,16],[1,26,13],[1,26,9],
+      // Version 2
+      [1,44,34],[1,44,28],[1,44,22],[1,44,16],
+      // Version 3
+      [1,70,55],[1,70,44],[2,35,17],[2,35,13],
+      // Version 4
+      [1,100,80],[2,50,32],[2,50,24],[4,25,9],
+      // Version 5
+      [1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],
+      // Version 6
+      [2,86,68],[4,43,27],[4,43,19],[4,43,15],
+      // Version 7
+      [2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],
+      // Version 8
+      [2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],
+      // Version 9
+      [2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],
+      // Version 10
+      [2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],
+      // Version 11
+      [4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],
+      // Version 12
+      [2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],
+      // Version 13
+      [4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],
+      // Version 14
+      [3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],
+      // Version 15
+      [5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],
+      // Version 16
+      [5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],
+      // Version 17
+      [1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],
+      // Version 18
+      [5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],
+      // Version 19
+      [3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],
+      // Version 20
+      [3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],
+      // Version 21
+      [4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],
+      // Version 22
+      [2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],
+      // Version 23
+      [4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],
+      // Version 24
+      [6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],
+      // Version 25
+      [8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],
+      // Version 26
+      [10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],
+      // Version 27
+      [8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],
+      // Version 28
+      [3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],
+      // Version 29
+      [7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],
+      // Version 30
+      [5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],
+      // Version 31
+      [13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],
+      // Version 32
+      [17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],
+      // Version 33
+      [17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],
+      // Version 34
+      [13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],
+      // Version 35
+      [12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],
+      // Version 36
+      [6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],
+      // Version 37
+      [17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],
+      // Version 38
+      [4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],
+      // Version 39
+      [20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],
+      // Version 40
+      [19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]
+    ];
+    var qrRSBlock = function(totalCount, dataCount) { return { totalCount: totalCount, dataCount: dataCount }; };
+    var _this = {};
+    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+      var rsBlock = (function(t, e) {
+        switch(e) {
+        case 1: return RS_BLOCK_TABLE[(t-1)*4+0];
+        case 0: return RS_BLOCK_TABLE[(t-1)*4+1];
+        case 3: return RS_BLOCK_TABLE[(t-1)*4+2];
+        case 2: return RS_BLOCK_TABLE[(t-1)*4+3];
+        }
+      })(typeNumber, errorCorrectionLevel);
+      if (typeof rsBlock == 'undefined') throw 'bad rs block @ typeNumber:' + typeNumber + '/errorCorrectionLevel:' + errorCorrectionLevel;
+      var length = rsBlock.length / 3, list = [];
+      for (var i = 0; i < length; i += 1) {
+        var count = rsBlock[i*3+0], totalCount = rsBlock[i*3+1], dataCount = rsBlock[i*3+2];
+        for (var j = 0; j < count; j += 1) list.push(qrRSBlock(totalCount, dataCount));
+      }
+      return list;
+    };
+    return _this;
+  }();
+
+  // =========================================================================
+  // qrBitBuffer — bit-level buffer for QR data encoding
+  // =========================================================================
+
+  var qrBitBuffer = function() {
+    var _buffer = [], _length = 0, _this = {};
+    _this.getBuffer = function() { return _buffer; };
+    _this.getAt = function(index) { return ((_buffer[Math.floor(index/8)] >>> (7-index%8)) & 1) == 1; };
+    _this.put = function(num, length) { for (var i = 0; i < length; i += 1) _this.putBit(((num >>> (length-i-1)) & 1) == 1); };
+    _this.getLengthInBits = function() { return _length; };
+    _this.putBit = function(bit) {
+      var bufIndex = Math.floor(_length / 8);
+      if (_buffer.length <= bufIndex) _buffer.push(0);
+      if (bit) _buffer[bufIndex] |= (0x80 >>> (_length % 8));
+      _length += 1;
+    };
+    return _this;
+  };
+
+  // =========================================================================
+  // qr8BitByte — Byte mode data encoder (the only mode used by microsite)
+  // =========================================================================
+
+  var qr8BitByte = function(data) {
+    var _mode = QRMode.MODE_8BIT_BYTE;
+    var _bytes = qrcode.stringToBytes(data);
+    var _this = {};
+    _this.getMode = function() { return _mode; };
+    _this.getLength = function() { return _bytes.length; };
+    _this.write = function(buffer) { for (var i = 0; i < _bytes.length; i += 1) buffer.put(_bytes[i], 8); };
+    return _this;
+  };
+
+  return qrcode;
+}();
+
+// ===========================================================================
+// UTF-8 multibyte support (needed for non-ASCII URL parameters)
+// ===========================================================================
+
+qrcode.stringToBytesFuncs['UTF-8'] = function(s) {
+  var utf8 = [];
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i);
+    if (c < 0x80) utf8.push(c);
+    else if (c < 0x800) utf8.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+    else if (c < 0xd800 || c >= 0xe000) utf8.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+    else { i++; c = 0x10000 + (((c & 0x3ff) << 10) | (s.charCodeAt(i) & 0x3ff)); utf8.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 0x3f), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f)); }
+  }
+  return utf8;
+};
+
+// Added for the page builder: expose the production library (above, unchanged) as an ES module.
+
+
+window.qrcode = qrcode;
+</script>
+<script>// TV-BOOT — ES5. Remote keys, exit button and reveal for an exported page.
+// Lifted from the Kalshi TV microsite (main: js/app.js "Keys" + "Fonts"), with
+// the Kalshi market, mock and debug code removed. Needs tv-bridge.js first.
+(function () {
+  "use strict";
+
+  // ---------- Keys ----------
+  var lastKey = { code: null, t: 0 };
+  function onKeyDown(evt) {
+    var e = evt || window.event;
+    var code = e.keyCode;
+    var now = Date.now();
+    // Some TVs double-dispatch keydown+keypress (see production _template_init.js).
+    if (code === lastKey.code && now - lastKey.t < 150) return;
+    lastKey = { code: code, t: now };
+
+    var name = window.TvBridge.keyName(code);
+    var exitBtn = document.getElementById("exitButton");
+
+    switch (name) {
+      case "RETURN": window.TvBridge.closeMicrosite("REMOTE_RETURN_BUTTON"); break;
+      case "EXIT":   window.TvBridge.closeMicrosite("REMOTE_EXIT_BUTTON"); break;
+      case "ENTER":
+        if (exitBtn && exitBtn.className.indexOf("selected") !== -1) window.TvBridge.closeMicrosite("PAGE_EXIT_BUTTON");
+        break;
+      case "UP": case "RIGHT": if (exitBtn) exitBtn.className = "selected"; break;
+      case "DOWN": case "LEFT": if (exitBtn) exitBtn.className = ""; break;
+      case "RED": window.location.reload(); break;
+      default: return;
+    }
+    if (e.preventDefault) e.preventDefault();
+  }
+
+  // ---------- Fonts ----------
+  // document.fonts is missing on older Tizen; cap the wait so a slow/blocked
+  // font never holds the screen back.
+  function whenFontsReady(fn) {
+    var done = false;
+    function once() { if (!done) { done = true; fn(); } }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(once);
+    else once();
+    setTimeout(once, 1500);
+  }
+
+  // ---------- Fit check ----------
+  // Tell the editor's Preview how much of the page falls below the 1080px screen.
+  // Only when Preview loads the file with #tv-preview=<editor origin>: on a TV this never
+  // runs, so the ad container gets no messages beyond the ones production already sends.
+  // The message goes only to that origin, never "*".
+  function previewOrigin() {
+    var m = /^#tv-preview=(https?:\/\/[^\s#\/]+)$/.exec(window.location.hash);
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+
+  function reportFit() {
+    var origin = previewOrigin();
+    if (!origin || window.parent === window) return;
+    var screenEl = document.querySelector("[data-tv-screen]");
+    if (!screenEl) return;
+    var bottom = 0, off = [];
+    var blocks = screenEl.querySelectorAll(".block-children > *");
+    for (var i = 0; i < blocks.length; i++) {
+      // Page blocks below the first screen are scrolled to by the page timeline, not cut off.
+      if (blocks[i].closest && blocks[i].closest(".page-block")) continue;
+      var r = blocks[i].getBoundingClientRect();
+      // Rects are in screen pixels after tv-bridge's scale; convert back to 1080p units.
+      var s = window.TvBridge.getScale() || 1;
+      var b = r.bottom / s;
+      if (b > bottom) bottom = b;
+      if (b > 1080 + 1) off.push((blocks[i].innerText || "").split("\n")[0].slice(0, 40) || "(block)");
+    }
+    try {
+      window.parent.postMessage(JSON.stringify({ tvFit: { overflowPx: Math.max(0, Math.round(bottom - 1080)), offScreen: off } }), origin);
+    } catch (e) { /* ignore */ }
+  }
+
+  // new Event() works on Chromium 56; the fallback is for older Orsay browsers.
+  function createEvent(name) {
+    try { return new Event(name); } catch (e) {
+      var evt = document.createEvent("Event");
+      evt.initEvent(name, false, false);
+      return evt;
+    }
+  }
+
+  function boot() {
+    document.addEventListener("keydown", onKeyDown);
+    var exitBtn = document.getElementById("exitButton");
+    if (exitBtn) exitBtn.onclick = function () { window.TvBridge.closeMicrosite("PAGE_EXIT_BUTTON"); };
+
+    // Reveal once the page has rendered (set by the page bundle) and fonts are in.
+    var reveal = function () {
+      whenFontsReady(function () {
+        var el = document.querySelector(".microsite");
+        if (el) el.className += " ready";
+        // Starts the Page timeline (player.tsx), so page 1 gets its full time on screen.
+        window.__pageRevealed = true;
+        window.dispatchEvent(createEvent("page-revealed"));
+        reportFit();
+      });
+    };
+    if (window.__pageRendered) reveal();
+    else window.addEventListener("page-rendered", reveal);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
+<script>// FIDELITY INDEX FUNDS: ES5. A hypothetical $10,000 grows from year 0 to year 20
+// in 5-year steps across four fund cards; charts are revealed with a sliding cover
+// (transform only), values and percentages count up with the year. No interaction:
+// tv-boot handles RETURN / EXIT / RED and the Exit button.
+(function () {
+  "use strict";
+
+  var CONFIG = window.SITE_CONFIG || {};
+  var START = CONFIG.start || 10000;
+  var FUNDS = CONFIG.funds || [];
+  var YEARS = 20;
+  var YMAX = 70000;            // shared scale so the cards compare honestly
+  var CW = 412, CH = 118;      // chart size
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame ||
+    function (fn) { return setTimeout(function () { fn(Date.now()); }, 16); };
+  var now = function () { return (window.performance && performance.now) ? performance.now() : Date.now(); };
+  function setTransform(el, v) { el.style.webkitTransform = v; el.style.transform = v; }
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+  function ease(t) { t = clamp(t, 0, 1); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function addCls(el, c) { if ((" " + el.className + " ").indexOf(" " + c + " ") < 0) el.className += " " + c; }
+  function rmCls(el, c) { el.className = (" " + el.className + " ").replace(" " + c + " ", " ").replace(/^\s+|\s+$/g, ""); }
+
+  // Value of a fund at year t. The wobble terms are sin(pi*n*t/5), which are zero
+  // at every 5-year mark, so the milestones land exactly on the assumed compound rate.
+  function value(f, t) {
+    var w = 0;
+    for (var i = 0; i < f.wobble.length; i++) w += f.wobble[i][1] * Math.sin(Math.PI * f.wobble[i][0] * t / 5);
+    if (t < 0.0001) w = 0;
+    return START * Math.pow(1 + f.rate, t) * (1 + w);
+  }
+  function money(v) {
+    var s = String(Math.round(v));
+    var out = "";
+    while (s.length > 3) { out = "," + s.slice(-3) + out; s = s.slice(0, -3); }
+    return "$" + s + out;
+  }
+  function px(t) { return t / YEARS * CW; }
+  function py(v) { return CH - 4 - v / YMAX * (CH - 10); }
+
+  // ---------- Build the cards ----------
+  var cardsEl = $("cards");
+  var cards = [];
+  function svgEl(name, attrs) {
+    var el = document.createElementNS(SVGNS, name);
+    for (var k in attrs) if (attrs.hasOwnProperty(k)) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  for (var i = 0; i < FUNDS.length; i++) {
+    var f = FUNDS[i];
+    var card = document.createElement("div");
+    card.className = "card in c" + i;
+    card.style.top = (74 + i * 165) + "px";
+    card.innerHTML =
+      '<div class="f-name"></div><div class="f-rate"></div>' +
+      '<div class="f-row"><span class="f-val slab">$10,000</span><span class="f-pct">+0%</span></div>' +
+      '<div class="chart"></div><div class="dot-layer"><div class="dot"></div></div>';
+    card.querySelector(".f-name").appendChild(document.createTextNode(f.name));
+    card.querySelector(".f-rate").appendChild(document.createTextNode("Assumes " + Math.round(f.rate * 100) + "% a year"));
+    var chart = card.querySelector(".chart");
+
+    // Static chart, drawn once: area + line for the full 20 years.
+    var svg = svgEl("svg", { width: CW, height: CH, viewBox: "0 0 " + CW + " " + CH });
+    var d = "", steps = YEARS * 12;
+    for (var s = 0; s <= steps; s++) {
+      var t = s / 12;
+      d += (s ? "L" : "M") + px(t).toFixed(1) + " " + py(value(f, t)).toFixed(1);
+    }
+    svg.appendChild(svgEl("path", { d: d + "L" + CW + " " + CH + "L0 " + CH + "Z", fill: "#368727", "fill-opacity": "0.12" }));
+    svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: "#368727", "stroke-width": "4", "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    chart.appendChild(svg);
+
+    // Cover slides right to reveal the chart as the years pass.
+    var cover = document.createElement("div");
+    cover.className = "cover";
+    chart.appendChild(cover);
+
+    // 5-year dividers and the starting-amount line sit on top of the cover.
+    var grid = svgEl("svg", { width: CW, height: CH, viewBox: "0 0 " + CW + " " + CH });
+    for (var g = 1; g < 4; g++) {
+      var gx = Math.round(px(g * 5)) + 0.5;
+      grid.appendChild(svgEl("line", { x1: gx, y1: 0, x2: gx, y2: CH, stroke: "#e6e4e1", "stroke-width": "2", "stroke-dasharray": "6 6" }));
+    }
+    var sy = Math.round(py(START)) + 0.5;
+    grid.appendChild(svgEl("line", { x1: 0, y1: sy, x2: CW, y2: sy, stroke: "#525150", "stroke-opacity": "0.35", "stroke-width": "2", "stroke-dasharray": "2 6" }));
+    grid.appendChild(svgEl("line", { x1: 0, y1: CH - 1, x2: CW, y2: CH - 1, stroke: "#e6e4e1", "stroke-width": "2" }));
+    chart.appendChild(grid);
+
+    cardsEl.appendChild(card);
+    cards.push({
+      f: f, cover: cover, dot: card.querySelector(".dot"),
+      val: card.querySelector(".f-val"), pct: card.querySelector(".f-pct"),
+      lastVal: "", lastPct: ""
+    });
+  }
+
+  // ---------- Timeline ----------
+  // Intro, hold on year 0, then 0->5->10->15->20 with a pause on each mark,
+  // a long hold on year 20, a quick rewind, and loop.
+  var nodes = $("timeline").querySelectorAll(".tl-node");
+  var tlFill = $("tlFill");
+  var INTRO = 1200, HOLD0 = 2000, SEG = 2400, HOLD = 2000, END_HOLD = 7000, REWIND = 1600;
+  var plan = [], at = INTRO + HOLD0;      // [startMs, durMs, fromYear, toYear]
+  for (var k = 0; k < 4; k++) {
+    plan.push([at, SEG, k * 5, k * 5 + 5]);
+    at += SEG + (k < 3 ? HOLD : END_HOLD);
+  }
+  plan.push([at, REWIND, 20, 0]);
+  var LOOP = at + REWIND - INTRO;          // after the rewind, back to the year-0 hold
+
+  function yearAt(ms) {
+    if (ms >= INTRO + LOOP) ms = INTRO + ((ms - INTRO) % LOOP);
+    var y = 0;
+    for (var i = 0; i < plan.length; i++) {
+      var p = plan[i];
+      if (ms < p[0]) break;
+      y = p[2] + (p[3] - p[2]) * ease((ms - p[0]) / p[1]);
+    }
+    return y;
+  }
+
+  function render(year) {
+    window.__fundYear = year;
+    var x = px(year);
+    setTransform(tlFill, "scaleX(" + (year / YEARS).toFixed(4) + ")");
+    for (var n = 0; n < nodes.length; n++) {
+      var mark = n * 5;
+      if (year >= mark - 0.02) addCls(nodes[n], "on"); else rmCls(nodes[n], "on");
+      if (Math.abs(year - mark) < 0.35) addCls(nodes[n], "now"); else rmCls(nodes[n], "now");
+    }
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i];
+      var v = value(c.f, year);
+      setTransform(c.cover, "translate3d(" + x.toFixed(1) + "px,0,0)");
+      setTransform(c.dot, "translate3d(" + x.toFixed(1) + "px," + py(v).toFixed(1) + "px,0)");
+      // Round to $10 while moving so the digits don't flicker; exact on the marks.
+      var shown = Math.abs(year - Math.round(year)) < 0.001 ? v : Math.round(v / 10) * 10;
+      var vs = money(shown);
+      if (vs !== c.lastVal) { c.val.textContent = vs; c.lastVal = vs; }
+      var p = Math.round((v / START - 1) * 100);
+      var ps = (p < 0 ? "\u2212" + (-p) : "+" + p) + "%";
+      if (ps !== c.lastPct) {
+        c.pct.textContent = ps; c.lastPct = ps;
+        c.pct.className = p < 0 ? "f-pct neg" : "f-pct";
+      }
+    }
+  }
+
+  // ---------- QR ----------
+  function qrTarget() {
+    var params = (window.TvBridge && window.TvBridge.params) || {};
+    var names = ["short_target_url", "qr", "target_url"];
+    for (var i = 0; i < names.length; i++) {
+      var v = params[names[i]];
+      if (v && /^https?:\/\//i.test(v)) return v;
+    }
+    return CONFIG.qrUrl || "https://www.fidelity.com/";
+  }
+  function drawQr(canvas, text) {
+    if (!window.qrcode || !canvas.getContext) return;
+    var qr = window.qrcode(0, "M");
+    qr.addData(text);
+    qr.make();
+    var n = qr.getModuleCount(), quiet = 2;
+    var ratio = Math.max(1, window.devicePixelRatio || 1);
+    var size = Math.round(172 * ratio);
+    canvas.width = size; canvas.height = size;
+    var ctx = canvas.getContext("2d");
+    var mod = size / (n + quiet * 2);
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = "#141414";
+    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) {
+      if (!qr.isDark(r, c)) continue;
+      var x = Math.round((c + quiet) * mod), y = Math.round((r + quiet) * mod);
+      ctx.fillRect(x, y, Math.round((c + quiet + 1) * mod) - x, Math.round((r + quiet + 1) * mod) - y);
+    }
+  }
+
+  // ---------- Run ----------
+  var started = false, t0 = 0, lastFrame = 0;
+  function step() {
+    lastFrame = now();
+    render(yearAt(lastFrame - t0));
+  }
+  function tick() { step(); raf(tick); }
+  function start() {
+    if (started) return;
+    started = true;
+    t0 = now();
+    addCls($("site"), "go");
+    raf(tick);
+    // If rAF is throttled by the container, a slow timer keeps it moving.
+    setInterval(function () { if (now() - lastFrame > 120) step(); }, 100);
+  }
+
+  var q = $("qr");
+  if (q) drawQr(q, qrTarget());
+  render(0);
+
+  window.__pageRendered = true;
+  if (window.__pageRevealed) start();
+  else window.addEventListener("page-revealed", start);
+  try { window.dispatchEvent(new Event("page-rendered")); } catch (e) {
+    var evt = document.createEvent("Event"); evt.initEvent("page-rendered", false, false); window.dispatchEvent(evt);
+  }
+  setTimeout(start, 2500);
+})();
+</script>
+</body>
+</html>

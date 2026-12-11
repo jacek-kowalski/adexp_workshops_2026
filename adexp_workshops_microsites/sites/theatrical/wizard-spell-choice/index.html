@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080, initial-scale=1">
+<title>Cats &amp; Dragons — Choose Your Spell</title>
+<style>
+    /* =====================================================================
+       Design tokens
+       ink      #07080d  — chamber black
+       ivory    #efe6d2  — primary text
+       gold     #c8a96a  — the single accent (rules, focus, runes)
+       moon     rgb(170,200,235) — cold light (window, beam, fog)
+       Type: Georgia (display) / Helvetica Neue (UI). Radius 4px everywhere.
+       Layout (1920x1080 stage): text + CTAs in left column x 96–816;
+       window + cat x 774–1001; dragon x 1090–1589 / y 40–560;
+       spell cards x 504–1416 / y 896–1024; wand tip (1560,690).
+       ===================================================================== */
+    html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: #07080d;
+        overflow: hidden;
+        font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+    }
+    #stage {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #07080d;
+        color: #efe6d2;
+        transform-origin: top left;
+    }
+    .layer { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
+
+    /* ===== Chamber backdrop (SVG) ===== */
+    #chamber { display: block; }
+
+    /* ===== Fog (canvas-generated, tiled, drifting) ===== */
+    .fog {
+        position: absolute;
+        left: 0;
+        width: 3840px;
+        background-repeat: repeat-x;
+        background-size: 1920px 100%;
+        pointer-events: none;
+    }
+    #fogBack {
+        top: 600px;
+        height: 480px;
+        opacity: .55;
+        -webkit-animation: fogDrift 140s linear infinite;
+        animation: fogDrift 140s linear infinite;
+    }
+    #fogFront {
+        top: 740px;
+        height: 340px;
+        opacity: .7;
+        -webkit-animation: fogDrift 90s linear infinite reverse;
+        animation: fogDrift 90s linear infinite reverse;
+    }
+    @-webkit-keyframes fogDrift { from { transform: translateX(0); } to { transform: translateX(-1920px); } }
+    @keyframes fogDrift { from { transform: translateX(0); } to { transform: translateX(-1920px); } }
+
+    /* ===== Rune circle on the floor beneath the cat ===== */
+    #runes {
+        position: absolute;
+        left: 528px;     /* centre x 888 */
+        top: 520px;      /* centre y 880 */
+        width: 720px;
+        height: 720px;
+        transform: perspective(1400px) rotateX(76deg);
+        opacity: .42;
+        transition: opacity 1.2s ease;
+        pointer-events: none;
+    }
+    .is-lit #runes { opacity: .6; }
+    #runes.is-flaring { opacity: 1; transition: opacity .15s ease; }
+    #runesSpin {
+        width: 720px;
+        height: 720px;
+        display: block;
+        -webkit-animation: runeSpin 80s linear infinite;
+        animation: runeSpin 80s linear infinite;
+    }
+    @-webkit-keyframes runeSpin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+    @keyframes runeSpin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+
+    /* ===== Characters ===== */
+    .char {
+        position: absolute;
+        transform-origin: 50% 100%;
+        pointer-events: none;
+    }
+    .char img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+    .char.is-jumping { z-index: 40; }
+
+    /* Cat: 341x512 source at 1.094x -> 373x560 */
+    #catWrap {
+        left: 720px; top: 390px; width: 373px; height: 560px;
+        /* static moonlight rim — separates black fur from the dark room */
+        -webkit-filter: drop-shadow(0 0 2px rgba(200,220,255,.55)) drop-shadow(0 0 18px rgba(150,180,230,.35));
+        filter: drop-shadow(0 0 2px rgba(200,220,255,.55)) drop-shadow(0 0 18px rgba(150,180,230,.35));
+    }
+    #catInner { position: absolute; inset: 0; transform-origin: 50% 85%; }
+    #catInner.is-hopping {
+        -webkit-animation: catHop .7s ease;
+        animation: catHop .7s ease;
+    }
+    @-webkit-keyframes catHop { 0%,100% { transform: none; } 30% { transform: scale(1.04,.96); } 60% { transform: translateY(-16px) scale(.98,1.03); } }
+    @keyframes catHop { 0%,100% { transform: none; } 30% { transform: scale(1.04,.96); } 60% { transform: translateY(-16px) scale(.98,1.03); } }
+    #catTint { opacity: 0; }
+    #catTint.is-fading { opacity: 1; transition: opacity 1.1s ease; }
+
+    /* Dragon: 596x621 source at .837x -> 499x520. Hidden until Illumina. */
+    #dragonWrap { left: 1090px; top: 40px; width: 499px; height: 520px; }
+    #dragonInner {
+        position: absolute;
+        inset: 0;
+        opacity: .38;   /* under the .9 darkness sheet this reads as a shadowy shape */
+        transform: translate(40px, 24px) scale(.94);
+        transition: opacity 1.6s ease .4s, transform 1.8s cubic-bezier(.2,.8,.2,1) .4s;
+    }
+    .is-lit #dragonInner { opacity: 1; transform: none; }
+    #dragonHover { position: absolute; inset: 0; }
+    .is-lit #dragonHover {
+        -webkit-animation: dragonHover 5.5s ease-in-out infinite;
+        animation: dragonHover 5.5s ease-in-out infinite;
+    }
+    @-webkit-keyframes dragonHover { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-14px) rotate(-1deg); } }
+    @keyframes dragonHover { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-14px) rotate(-1deg); } }
+
+    /* ===== Lighting ===== */
+    #warmLight {
+        background: radial-gradient(circle at 1030px 220px, rgba(255,214,150,.22) 0, rgba(255,190,110,.08) 520px, rgba(255,170,80,0) 1000px);
+        opacity: 0;
+        transition: opacity 1.8s ease;
+    }
+    .is-lit #warmLight { opacity: 1; }
+    #darkness { transition: opacity 1.8s ease; }
+    .is-lit #darkness { opacity: .3; }
+
+    #moonbeam {
+        position: absolute;
+        left: 600px;
+        top: 600px;
+        width: 580px;
+        height: 340px;
+        /* trapezoid from the sill (x 788–988 = 32.4%–67.6%) down to the floor pool */
+        -webkit-clip-path: polygon(32.4% 0, 67.6% 0, 96% 100%, 4% 100%);
+        clip-path: polygon(32.4% 0, 67.6% 0, 96% 100%, 4% 100%);
+        background: linear-gradient(180deg, rgba(170,200,235,.17) 0, rgba(170,200,235,.07) 60%, rgba(170,200,235,0) 100%);
+        mix-blend-mode: screen;
+        pointer-events: none;
+        -webkit-animation: beamBreath 7s ease-in-out infinite;
+        animation: beamBreath 7s ease-in-out infinite;
+    }
+    @-webkit-keyframes beamBreath { 0%,100% { opacity: 1; } 50% { opacity: .7; } }
+    @keyframes beamBreath { 0%,100% { opacity: 1; } 50% { opacity: .7; } }
+
+    .mote {
+        position: absolute;
+        border-radius: 50%;
+        background: #dfe8f5;
+        box-shadow: 0 0 6px rgba(223,232,245,.8);
+        opacity: 0;
+        pointer-events: none;
+        -webkit-animation-name: moteDrift;
+        animation-name: moteDrift;
+        -webkit-animation-timing-function: ease-in-out;
+        animation-timing-function: ease-in-out;
+        -webkit-animation-iteration-count: infinite;
+        animation-iteration-count: infinite;
+    }
+    @-webkit-keyframes moteDrift { 0% { opacity: 0; transform: translate(0,0); } 30% { opacity: .8; } 70% { opacity: .5; } 100% { opacity: 0; transform: translate(18px,-60px); } }
+    @keyframes moteDrift { 0% { opacity: 0; transform: translate(0,0); } 30% { opacity: .8; } 70% { opacity: .5; } 100% { opacity: 0; transform: translate(18px,-60px); } }
+
+    /* The only clue: one amber eye glinting in the dark.
+       Dragon eye in the source art ≈ (505,418) -> stage (1090+505*.837, 40+418*.837)
+       ≈ (1513,390). Estimated from the image, not measured exactly. */
+    #dragonEye {
+        position: absolute;
+        left: 1506px;
+        top: 386px;
+        width: 14px;
+        height: 8px;
+        border-radius: 50%;
+        background: #ffc24a;
+        box-shadow: 0 0 12px 4px rgba(255,180,60,.75), 0 0 40px 12px rgba(255,150,40,.25);
+        -webkit-animation: eyeBlink 5s infinite;
+        animation: eyeBlink 5s infinite;
+        transition: opacity .5s ease;
+        pointer-events: none;
+    }
+    .is-lit #dragonEye { opacity: 0; -webkit-animation: none; animation: none; }
+    @-webkit-keyframes eyeBlink { 0%,46%,52%,100% { transform: scaleY(1); } 49% { transform: scaleY(.08); } }
+    @keyframes eyeBlink { 0%,46%,52%,100% { transform: scaleY(1); } 49% { transform: scaleY(.08); } }
+
+    #lightOrb {
+        position: absolute;
+        left: 990px;    /* centre (1030,220) */
+        top: 180px;
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        background: radial-gradient(circle, #fffaf0 0, #ffe6b0 28%, rgba(255,205,120,.45) 52%, rgba(255,190,90,0) 72%);
+        box-shadow: 0 0 120px 40px rgba(255,205,130,.28);
+        opacity: 0;
+        transform: scale(.2);
+        transition: opacity .6s ease, transform .9s cubic-bezier(.2,1.5,.4,1);
+        pointer-events: none;
+    }
+    .is-lit #lightOrb {
+        opacity: 1;
+        transform: scale(1);
+        -webkit-animation: orbFloat 4s ease-in-out .9s infinite;
+        animation: orbFloat 4s ease-in-out .9s infinite;
+    }
+    @-webkit-keyframes orbFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+    @keyframes orbFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+
+    /* ===== Wand (first-person) ===== */
+    #wandRaise {
+        transform-box: view-box;
+        transform-origin: 1800px 1010px;
+        transition: transform 1.2s cubic-bezier(.2,.9,.3,1);
+    }
+    .is-intro #wandRaise { transform: translate(120px, 380px) rotate(10deg); }
+    #wandFlick { transform-box: view-box; transform-origin: 1800px 1010px; }
+    #wandFlick.is-casting {
+        -webkit-animation: wandFlick .5s ease-out;
+        animation: wandFlick .5s ease-out;
+    }
+    @-webkit-keyframes wandFlick { 0% { transform: rotate(0); } 30% { transform: rotate(5deg); } 65% { transform: rotate(-4deg); } 100% { transform: rotate(0); } }
+    @keyframes wandFlick { 0% { transform: rotate(0); } 30% { transform: rotate(5deg); } 65% { transform: rotate(-4deg); } 100% { transform: rotate(0); } }
+    #wandSway {
+        transform-box: view-box;
+        transform-origin: 1800px 1010px;
+        -webkit-animation: wandSway 6s ease-in-out infinite;
+        animation: wandSway 6s ease-in-out infinite;
+    }
+    @-webkit-keyframes wandSway { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-1.2deg); } }
+    @keyframes wandSway { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-1.2deg); } }
+    #tipGlow {
+        transform-box: view-box;
+        transform-origin: 1560px 690px;
+        -webkit-animation: tipPulse 2.4s ease-in-out infinite;
+        animation: tipPulse 2.4s ease-in-out infinite;
+    }
+    @-webkit-keyframes tipPulse { 0%,100% { transform: scale(1); opacity: .8; } 50% { transform: scale(1.22); opacity: 1; } }
+    @keyframes tipPulse { 0%,100% { transform: scale(1); opacity: .8; } 50% { transform: scale(1.22); opacity: 1; } }
+
+    /* ===== Spell bolt + burst ===== */
+    #bolt {
+        position: absolute;
+        left: 1538px;   /* centred on wand tip (1560,690) */
+        top: 668px;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        opacity: 0;
+        pointer-events: none;
+        background: radial-gradient(circle, #fff 0, var(--bolt, #ffe6b0) 35%, rgba(255,255,255,0) 70%);
+        box-shadow: 0 0 44px 16px var(--bolt, #ffe6b0);
+    }
+    #burst {
+        position: absolute;
+        width: 120px;
+        height: 120px;
+        margin: -60px 0 0 -60px;
+        border-radius: 50%;
+        border: 2px solid var(--bolt, #ffe6b0);
+        box-shadow: 0 0 36px var(--bolt, #ffe6b0), inset 0 0 24px var(--bolt, #ffe6b0);
+        opacity: 0;
+        pointer-events: none;
+    }
+    #burst.is-bursting {
+        -webkit-animation: burst .9s ease-out;
+        animation: burst .9s ease-out;
+    }
+    @-webkit-keyframes burst { 0% { opacity: 1; transform: scale(.2); } 100% { opacity: 0; transform: scale(3.6); } }
+    @keyframes burst { 0% { opacity: 1; transform: scale(.2); } 100% { opacity: 0; transform: scale(3.6); } }
+
+    #grain { opacity: .55; background-repeat: repeat; }
+    #vignette {
+        background: radial-gradient(ellipse 75% 70% at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,.65) 100%);
+    }
+
+    /* ===== Left column: headline ===== */
+    #headline {
+        position: absolute;
+        left: 96px;
+        top: 96px;
+        width: 680px;
+        pointer-events: none;
+    }
+    .eyebrow {
+        font: 400 18px/20px Georgia, 'Times New Roman', serif;
+        letter-spacing: .34em;
+        text-transform: uppercase;
+        color: #c8a96a;
+    }
+    .rule {
+        width: 56px;
+        height: 1px;
+        margin: 18px 0 22px;
+        background: #c8a96a;
+        opacity: .7;
+    }
+    #headlineTitle {
+        font: 400 60px/1.08 Georgia, 'Times New Roman', serif;
+        letter-spacing: -.005em;
+        color: #efe6d2;
+        text-shadow: 0 2px 30px rgba(0,0,0,.6);
+    }
+    #headlineSub {
+        margin-top: 20px;
+        font: 400 24px/1.4 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        color: rgba(239,230,210,.66);
+    }
+    .swap { transition: opacity .35s ease; }
+    .swap.is-swapping { opacity: 0; }
+
+    /* ===== Intro prompt ===== */
+    #introPrompt {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 104px;
+        text-align: center;
+        font: 400 24px/1 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        letter-spacing: .08em;
+        color: rgba(239,230,210,.8);
+        opacity: 0;
+        transition: opacity .5s ease;
+        pointer-events: none;
+    }
+    .is-intro #introPrompt {
+        opacity: 1;
+        -webkit-animation: promptPulse 2.2s ease-in-out infinite;
+        animation: promptPulse 2.2s ease-in-out infinite;
+    }
+    @-webkit-keyframes promptPulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+    @keyframes promptPulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+    .key-chip {
+        display: inline-block;
+        padding: 8px 14px;
+        margin: 0 10px;
+        border-radius: 4px;
+        border: 1px solid rgba(200,169,106,.8);
+        color: #c8a96a;
+        font: 600 20px/1 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        letter-spacing: .12em;
+    }
+
+    /* ===== Spell cards (LEFT / RIGHT) ===== */
+    #spellBar {
+        position: absolute;
+        left: 504px;     /* (1920 - 2*440 - 32) / 2 */
+        bottom: 56px;
+        display: flex;
+        gap: 32px;
+        transition: opacity .7s ease, transform .7s ease;
+    }
+    .is-intro #spellBar { opacity: 0; transform: translateY(30px); }
+    .spell-card {
+        width: 440px;
+        height: 128px;
+        box-sizing: border-box;
+        padding: 0 32px;
+        border-radius: 4px;
+        display: flex;
+        align-items: center;
+        gap: 26px;
+        background: linear-gradient(180deg, rgba(18,18,30,.78), rgba(8,8,14,.78));
+        border: 1px solid rgba(200,169,106,.3);
+        transform: scale(1);
+        transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+        cursor: pointer;
+    }
+    #spellRight { justify-content: flex-end; text-align: right; }
+    .spell-card.is-focused {
+        border-color: #c8a96a;
+        transform: scale(1.03);
+        box-shadow: 0 0 0 1px #c8a96a, 0 0 48px rgba(200,169,106,.28);
+    }
+    /* Remote-key glyph: thin gold diamond with a chevron */
+    .key-glyph {
+        flex: 0 0 auto;
+        width: 40px;
+        height: 40px;
+        margin: 0 6px;
+        border: 1px solid rgba(200,169,106,.75);
+        transform: rotate(45deg);
+        position: relative;
+    }
+    .key-glyph:after {
+        content: '';
+        position: absolute;
+        left: 13px;
+        top: 13px;
+        width: 12px;
+        height: 12px;
+        border-left: 2px solid #efe6d2;
+        border-bottom: 2px solid #efe6d2;
+    }
+    /* chevron is drawn in the diamond's rotated frame: 0deg = points left */
+    .key-glyph.is-right:after { left: 11px; top: 11px; transform: rotate(180deg); }
+    .spell-name {
+        font: italic 400 34px/1.1 Georgia, 'Times New Roman', serif;
+        color: #efe6d2;
+    }
+    .spell-desc {
+        margin-top: 8px;
+        font: 400 20px/1.2 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        color: rgba(239,230,210,.62);
+        white-space: nowrap;
+    }
+    .swatch {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        margin-left: 8px;
+        vertical-align: 0;
+        box-shadow: 0 0 0 1px rgba(239,230,210,.5);
+        transition: background-color .6s ease;
+    }
+
+    /* ===== CTA row (after the first spell) =====
+       #ctaWrap top 380: label 20px + 20px gap -> buttons y 420–508. */
+    #ctaWrap {
+        position: absolute;
+        left: 96px;
+        top: 380px;
+        width: 720px;
+        opacity: 0;
+        transform: translateY(16px);
+        transition: opacity .8s ease, transform .8s ease;
+    }
+    .has-cast #ctaWrap { opacity: 1; transform: none; }
+    .cta-label {
+        height: 20px;
+        margin-bottom: 20px;
+        font: 400 18px/20px 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        letter-spacing: .08em;
+        color: rgba(239,230,210,.7);
+    }
+    .cta-label b { color: #00a8e1; font-weight: 600; }
+    #ctaRow { display: flex; align-items: center; gap: 32px; }
+    .cta-btn {
+        height: 88px;
+        box-sizing: border-box;
+        border-radius: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        white-space: nowrap;
+        cursor: pointer;
+        transform: scale(1);
+        transition: transform .2s ease, box-shadow .2s ease;
+    }
+    #ctaWatch {
+        width: 280px;
+        background: #ecdcb4;
+        color: #0b0b12;
+        font: 600 28px/1 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        letter-spacing: .02em;
+    }
+    .play-icon {
+        width: 0;
+        height: 0;
+        border-top: 11px solid transparent;
+        border-bottom: 11px solid transparent;
+        border-left: 18px solid #0b0b12;
+    }
+    /* static teaser line beside the button — not focusable, not clickable */
+    #ctaNext {
+        font: italic 400 30px/1.2 Georgia, 'Times New Roman', serif;
+        color: rgba(239,230,210,.85);
+        white-space: nowrap;
+    }
+    .cta-btn.is-focused {
+        transform: scale(1.04);
+        box-shadow: 0 0 0 3px #07080d, 0 0 0 5px #efe6d2, 0 0 44px rgba(239,230,210,.25);
+    }
+    .cta-hint {
+        margin-top: 20px;
+        font: 400 18px/1 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        letter-spacing: .06em;
+        color: rgba(239,230,210,.5);
+    }
+</style>
+</head>
+<body>
+
+<div id="stage" class="is-intro">
+
+    <!-- ── Chamber: walls, gothic window, floor ── -->
+    <svg id="chamber" class="layer" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <linearGradient id="gWall" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#0b0d17"/>
+                <stop offset=".7" stop-color="#11131f"/>
+                <stop offset="1" stop-color="#0c0e16"/>
+            </linearGradient>
+            <linearGradient id="gFloor" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#0d0f18"/>
+                <stop offset="1" stop-color="#050609"/>
+            </linearGradient>
+            <linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#16243f"/>
+                <stop offset=".6" stop-color="#2a4166"/>
+                <stop offset="1" stop-color="#3a557d"/>
+            </linearGradient>
+            <radialGradient id="gWindowHalo" cx="888" cy="330" r="420" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#6f8fbf" stop-opacity=".28"/>
+                <stop offset="1" stop-color="#6f8fbf" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="gMoon" cx="930" cy="190" r="70" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#f4f1e4"/>
+                <stop offset=".55" stop-color="#e6e6dc"/>
+                <stop offset=".62" stop-color="#cfd8e6" stop-opacity=".5"/>
+                <stop offset="1" stop-color="#cfd8e6" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="gPool" cx="888" cy="900" r="1" gradientUnits="objectBoundingBox">
+                <stop offset="0" stop-color="#9fb8dc" stop-opacity=".22"/>
+                <stop offset="1" stop-color="#9fb8dc" stop-opacity="0"/>
+            </radialGradient>
+            <clipPath id="cWindow">
+                <path d="M788 600 V300 Q788 150 888 60 Q988 150 988 300 V600 Z"/>
+            </clipPath>
+        </defs>
+
+        <rect width="1920" height="770" fill="url(#gWall)"/>
+        <!-- faint ashlar courses, barely there -->
+        <g stroke="#ffffff" stroke-opacity=".025" stroke-width="2">
+            <path d="M0 190H1920M0 380H1920M0 570H1920"/>
+            <path d="M320 0V190M1240 0V190M120 190V380M1500 190V380M420 380V570M1360 380V570M220 570V770M1680 570V770"/>
+        </g>
+        <rect y="770" width="1920" height="310" fill="url(#gFloor)"/>
+        <rect y="766" width="1920" height="6" fill="#05060a"/>
+
+        <circle cx="888" cy="330" r="420" fill="url(#gWindowHalo)"/>
+
+        <!-- gothic lancet window -->
+        <g clip-path="url(#cWindow)">
+            <rect x="780" y="50" width="220" height="560" fill="url(#gSky)"/>
+            <circle cx="930" cy="190" r="70" fill="url(#gMoon)"/>
+            <g fill="#e8eef8">
+                <circle cx="820" cy="250" r="1.6"/><circle cx="850" cy="420" r="1.3"/>
+                <circle cx="960" cy="330" r="1.5"/><circle cx="836" cy="140" r="1.2"/>
+                <circle cx="965" cy="480" r="1.2"/>
+            </g>
+        </g>
+        <!-- tracery -->
+        <g fill="none" stroke="#06070c" stroke-linejoin="round">
+            <path d="M788 600 V300 Q788 150 888 60 Q988 150 988 300 V600 Z" stroke-width="16"/>
+            <path d="M888 120 V600 M788 380 H988" stroke-width="8"/>
+            <path d="M796 380 Q796 300 842 262 Q888 300 888 380 M888 380 Q888 300 934 262 Q980 300 980 380" stroke-width="5"/>
+        </g>
+        <rect x="770" y="596" width="236" height="14" fill="#06070c"/>
+        <rect x="770" y="596" width="236" height="1.5" fill="#9fb8dc" fill-opacity=".25"/>
+
+        <!-- moon pool on the floor -->
+        <ellipse cx="888" cy="900" rx="330" ry="80" fill="url(#gPool)"/>
+    </svg>
+
+    <div id="fogBack" class="fog"></div>
+
+    <!-- rune circle (gold, perspective) -->
+    <div id="runes">
+        <svg id="runesSpin" viewBox="0 0 720 720" xmlns="http://www.w3.org/2000/svg">
+            <g fill="none" stroke="#c8a96a">
+                <circle cx="360" cy="360" r="350" stroke-width="2"/>
+                <circle cx="360" cy="360" r="326" stroke-width="1" stroke-dasharray="2 10"/>
+                <circle cx="360" cy="360" r="300" stroke-width="1.5"/>
+                <circle cx="360" cy="360" r="190" stroke-width="1"/>
+                <!-- heptagram {7/3} inscribed in r=300 -->
+                <polygon id="heptagram" stroke-width="1.5" points=""/>
+                <g id="runeTicks" stroke-width="2"></g>
+            </g>
+        </svg>
+    </div>
+
+    <div id="dragonWrap" class="char">
+        <div id="dragonInner"><div id="dragonHover">
+            <img src="assets/dragon.png" alt="">
+        </div></div>
+    </div>
+
+    <div id="catWrap" class="char">
+        <div id="catInner">
+            <img id="catBase" src="assets/cat.png" alt="">
+            <img id="catTint" src="assets/cat.png" alt="">
+        </div>
+    </div>
+
+    <div id="fogFront" class="fog"></div>
+
+    <div id="warmLight" class="layer"></div>
+
+    <!-- darkness: one sheet with soft holes (window, cat's moon pool, wand tip) -->
+    <svg id="darkness" class="layer" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <radialGradient id="gHole">
+                <stop offset="0" stop-color="#000" stop-opacity="1"/>
+                <stop offset=".55" stop-color="#000" stop-opacity=".7"/>
+                <stop offset="1" stop-color="#000" stop-opacity="0"/>
+            </radialGradient>
+            <mask id="mDark" maskUnits="userSpaceOnUse" x="0" y="0" width="1920" height="1080">
+                <rect width="1920" height="1080" fill="#fff"/>
+                <ellipse cx="888" cy="340" rx="230" ry="340" fill="url(#gHole)" opacity=".9"/>
+                <ellipse cx="888" cy="700" rx="380" ry="360" fill="url(#gHole)" opacity=".95"/>
+                <circle cx="1560" cy="690" r="320" fill="url(#gHole)" opacity=".75"/>
+            </mask>
+        </defs>
+        <rect width="1920" height="1080" fill="#04050a" fill-opacity=".9" mask="url(#mDark)"/>
+    </svg>
+
+    <div id="moonbeam"></div>
+    <div id="motes" class="layer"></div>
+    <div id="dragonEye"></div>
+    <div id="lightOrb"></div>
+
+    <!-- wand, first-person POV: hand (1800,1010) -> tip (1560,690) -->
+    <svg id="wandLayer" class="layer" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <linearGradient id="gShaft" x1="1866" y1="1087" x2="1560" y2="690" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#0e0906"/>
+                <stop offset=".8" stop-color="#3a2618"/>
+                <stop offset="1" stop-color="#7a5a3a"/>
+            </linearGradient>
+            <radialGradient id="gTip">
+                <stop offset="0" stop-color="#ffffff" stop-opacity="1"/>
+                <stop offset=".22" stop-color="#ffe6b0" stop-opacity=".9"/>
+                <stop offset="1" stop-color="#ffe6b0" stop-opacity="0"/>
+            </radialGradient>
+        </defs>
+        <g id="wandRaise"><g id="wandFlick"><g id="wandSway">
+            <!-- shaft: tip (1560,690) out past the corner (direction -.6,-.8) -->
+            <path d="M1562 688.5 L1558 691.5 L1856 1094 L1876 1079 Z" fill="url(#gShaft)"/>
+            <path d="M1562 688.5 L1876 1079" stroke="#c9a77a" stroke-opacity=".3" stroke-width="1.2"/>
+            <!-- silver ferrule + gold bands where the carved grip begins -->
+            <path d="M1796.8 987.4 L1779.2 1000.6" stroke="#b9c2cf" stroke-width="6"/>
+            <path d="M1814.8 1011.4 L1797.2 1024.6 M1832.8 1035.4 L1815.2 1048.6" stroke="#c8a96a" stroke-opacity=".7" stroke-width="2"/>
+            <!-- tip -->
+            <circle id="tipGlow" cx="1560" cy="690" r="64" fill="url(#gTip)"/>
+            <circle cx="1560" cy="690" r="5" fill="#fff"/>
+        </g></g></g>
+    </svg>
+
+    <div id="bolt"></div>
+    <div id="burst"></div>
+    <div id="grain" class="layer"></div>
+    <div id="vignette" class="layer"></div>
+
+    <!-- ── UI ── -->
+    <div id="headline">
+        <div class="eyebrow swap" id="headlineEyebrow">Cats &amp; Dragons</div>
+        <div class="rule"></div>
+        <div id="headlineTitle" class="swap">Something stirs in the dark.</div>
+        <div id="headlineSub" class="swap">The wand is yours. Choose what it reveals.</div>
+    </div>
+
+    <div id="ctaWrap">
+        <div class="cta-label">Cats &amp; Dragons &middot; now streaming on <b>Prime Video</b></div>
+        <div id="ctaRow">
+            <div class="cta-btn" id="ctaWatch"><span class="play-icon"></span>Watch Now</div>
+            <div id="ctaNext">Find out what happens next</div>
+        </div>
+        <div class="cta-hint">Press UP, then OK to watch</div>
+    </div>
+
+    <div id="introPrompt">Press <span class="key-chip">OK</span> to raise your wand</div>
+
+    <div id="spellBar">
+        <div class="spell-card" id="spellLeft">
+            <div class="key-glyph"></div>
+            <div>
+                <div class="spell-name">Illumina</div>
+                <div class="spell-desc" id="spellLeftDesc">Reveal what hides in the dark</div>
+            </div>
+        </div>
+        <div class="spell-card" id="spellRight">
+            <div>
+                <div class="spell-name">Chromafur</div>
+                <div class="spell-desc">Change the cat&rsquo;s fur<span class="swatch" id="nextSwatch"></span></div>
+            </div>
+            <div class="key-glyph is-right"></div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+/**
+ * Stage scaler — copied verbatim from the gta_6 / ps-store variant.
+ * Fixed 1920x1080 canvas, uniformly scaled to fill FHD/4K/8K (all 16:9).
+ */
+(function () {
+    'use strict';
+
+    var STAGE_W = 1920, STAGE_H = 1080;
+    var stage = document.getElementById('stage');
+
+    function scaleStage() {
+        var scale = Math.min(
+            window.innerWidth / STAGE_W,
+            window.innerHeight / STAGE_H
+        );
+        stage.style.transform = 'scale(' + scale + ')';
+        stage.style.left = ((window.innerWidth - STAGE_W * scale) / 2) + 'px';
+        stage.style.top = ((window.innerHeight - STAGE_H * scale) / 2) + 'px';
+    }
+
+    scaleStage();
+    window.addEventListener('resize', scaleStage);
+})();
+</script>
+
+<script>
+/**
+ * Samsung TV Microsite — "Cats & Dragons: choose your spell" interactive ad.
+ * Target: Tizen 10 (Chromium M130), ES5 style.
+ *
+ * Flow:
+ *   intro  — wizard POV, wand lowered. OK (or 4s timeout) raises the wand.
+ *   choose — LEFT casts Illumina: room lights up, the hidden dragon appears
+ *                                 (cast again to return the shadows).
+ *            RIGHT casts Chromafur: the cat's fur changes colour (cycles).
+ *            OK re-casts the focused spell. First cast reveals the CTA row.
+ *   CTA row — UP focuses "Watch Now" (the line beside it, "Find out what
+ *            happens next", is static text). DOWN returns to the spells.
+ *            OK (or click) makes the character picked by the last spell
+ *            (dragon if the room is lit by Illumina, otherwise the cat) jump
+ *            over the button, then Prime Video opens (deeplink_watch).
+ *   RETURN / EXIT close the microsite.
+ */
+(function () {
+    'use strict';
+
+    window.$SAMSUNG = window.$SAMSUNG || {};
+
+    var KeyCodes = {
+        ENTER: [13, 29443],
+        RETURN: [10009, 88],   // 88 = X key, desktop testing
+        EXIT: [10182, 45],
+        LEFT: [37],
+        RIGHT: [39],
+        UP: [38, 29460],
+        DOWN: [40, 29461]
+    };
+
+    var isTizen = /tizen/i.test(navigator.userAgent.toLowerCase());
+    var DEBUG = false;
+
+    function logEvent(msg) {
+        if (DEBUG) { console.log('[CatsDragons-Microsite]', msg); }
+    }
+
+    // Stage-space coordinates (1920x1080 design canvas)
+    var WAND_TIP = { x: 1560, y: 690 };
+    var ORB_POS = { x: 1030, y: 220 };   // #lightOrb centre: 990+40, 180+40
+    var CAT_POS = { x: 888, y: 640 };    // cat's chest
+
+    var FURS = [
+        { name: 'Midnight',   src: 'assets/cat.png',            swatch: '#15161c' },
+        { name: 'Amethyst',   src: 'assets/cat-amethyst.png',   swatch: '#9a6bff', bolt: '#c4a6ff' },
+        { name: 'Moonsilver', src: 'assets/cat-moonsilver.png', swatch: '#c4d4ec', bolt: '#e4ecf8' },
+        { name: 'Ember',      src: 'assets/cat-ember.png',      swatch: '#e8963c', bolt: '#ffc27a' },
+        { name: 'Verdigris',  src: 'assets/cat-verdigris.png',  swatch: '#3fbfa0', bolt: '#8ae6cf' }
+    ];
+    FURS[0].bolt = '#b9c6dc';
+
+    var stage = document.getElementById('stage');
+    var focusables = [];      // 0/1 = spell cards, 2 = Watch Now
+    var state = 'intro';
+    var busy = false;
+    var focusedIndex = -1;
+    var lastCard = 0;
+    var lastSpell = null;     // 'light' | 'fur' — picks who jumps over the CTA
+    var isLit = false;
+    var furIndex = 0;
+    var introTimer = null;
+
+    // ── Atmosphere: procedurally generated fog, grain, motes, runes ──
+    function rng(seed) {   // mulberry32 — deterministic, same scene every load
+        return function () {
+            seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+            var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+            t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+            return ((t ^ t >>> 14) >>> 0) / 4294967296;
+        };
+    }
+
+    // Horizontally tileable value-noise fog, denser toward the bottom.
+    function makeFog(w, h, seed, density) {
+        var rand = rng(seed);
+        var octaves = [{ gx: 6, gy: 3, amp: .55 }, { gx: 12, gy: 6, amp: .3 }, { gx: 24, gy: 10, amp: .15 }];
+        var grids = octaves.map(function (o) {
+            var g = [], i;
+            for (i = 0; i < o.gx * (o.gy + 1); i++) { g.push(rand()); }
+            return g;
+        });
+        function smooth(t) { return t * t * (3 - 2 * t); }
+        var c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        var ctx = c.getContext('2d');
+        var img = ctx.createImageData(w, h);
+        var x, y, k, o, fx, fy, x0, y0, x1, sx, sy, g, v, a, p;
+        for (y = 0; y < h; y++) {
+            for (x = 0; x < w; x++) {
+                v = 0;
+                for (k = 0; k < octaves.length; k++) {
+                    o = octaves[k]; g = grids[k];
+                    fx = x / w * o.gx; fy = y / h * o.gy;
+                    x0 = Math.floor(fx); y0 = Math.floor(fy);
+                    sx = smooth(fx - x0); sy = smooth(fy - y0);
+                    x1 = (x0 + 1) % o.gx;
+                    v += o.amp * (
+                        (g[y0 * o.gx + x0] * (1 - sx) + g[y0 * o.gx + x1] * sx) * (1 - sy) +
+                        (g[(y0 + 1) * o.gx + x0] * (1 - sx) + g[(y0 + 1) * o.gx + x1] * sx) * sy);
+                }
+                a = Math.max(0, Math.min(1, (v - .32) * 2.2)) * Math.pow(y / h, 1.3) * density;
+                p = (y * w + x) * 4;
+                img.data[p] = 182; img.data[p + 1] = 198; img.data[p + 2] = 222;
+                img.data[p + 3] = a * 255;
+            }
+        }
+        ctx.putImageData(img, 0, 0);
+        return c.toDataURL();
+    }
+
+    function makeGrain() {
+        var rand = rng(7);
+        var c = document.createElement('canvas');
+        c.width = 160; c.height = 160;
+        var ctx = c.getContext('2d');
+        var img = ctx.createImageData(160, 160);
+        var i, v;
+        for (i = 0; i < img.data.length; i += 4) {
+            v = rand() * 255;
+            img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+            img.data[i + 3] = 10;
+        }
+        ctx.putImageData(img, 0, 0);
+        return c.toDataURL();
+    }
+
+    function buildAtmosphere() {
+        try {
+            document.getElementById('fogBack').style.backgroundImage = 'url(' + makeFog(384, 96, 11, .55) + ')';
+            document.getElementById('fogFront').style.backgroundImage = 'url(' + makeFog(384, 80, 23, .7) + ')';
+            document.getElementById('grain').style.backgroundImage = 'url(' + makeGrain() + ')';
+        } catch (e) {
+            logEvent('Atmosphere canvas failed: ' + e);
+        }
+
+        // Dust motes drifting inside the moonbeam (x 680–1100, y 300–860)
+        var rand = rng(42), motes = document.getElementById('motes'), i, m, s;
+        for (i = 0; i < 26; i++) {
+            m = document.createElement('div');
+            m.className = 'mote';
+            s = 2 + rand() * 3;
+            m.style.width = s + 'px';
+            m.style.height = s + 'px';
+            m.style.left = (680 + rand() * 420) + 'px';
+            m.style.top = (300 + rand() * 560) + 'px';
+            m.style.animationDuration = (7 + rand() * 8) + 's';
+            m.style.animationDelay = (-rand() * 15) + 's';
+            motes.appendChild(m);
+        }
+
+        // Rune circle: {7/3} heptagram + tick marks
+        var pts = [], ticks = document.getElementById('runeTicks'), a, html = '';
+        for (i = 0; i < 7; i++) {
+            a = -Math.PI / 2 + (i * 3 % 7) * 2 * Math.PI / 7;
+            pts.push((360 + 300 * Math.cos(a)).toFixed(1) + ',' + (360 + 300 * Math.sin(a)).toFixed(1));
+        }
+        document.getElementById('heptagram').setAttribute('points', pts.join(' '));
+        for (i = 0; i < 56; i++) {
+            a = i * 2 * Math.PI / 56;
+            var r1 = 304, r2 = (i % 4 === 0) ? 322 : 312;
+            html += '<line x1="' + (360 + r1 * Math.cos(a)).toFixed(1) + '" y1="' + (360 + r1 * Math.sin(a)).toFixed(1) +
+                '" x2="' + (360 + r2 * Math.cos(a)).toFixed(1) + '" y2="' + (360 + r2 * Math.sin(a)).toFixed(1) + '"/>';
+        }
+        ticks.innerHTML = html;
+    }
+
+    // ── Prime Video launch (launchApp contract from the poll example) ──
+    // App ID / deeplinks are overridable via URL params. The default appID is
+    // the commonly used Prime Video Tizen ID — verify it for the target market.
+    var urlParams = new URLSearchParams(window.location.search);
+    var PRIME = {
+        appId: urlParams.get('app_id') || '3201512006785',
+        category: urlParams.get('app_category') || 'Video',
+        tizenId: urlParams.get('tizen_id') || '',
+        deeplink: urlParams.get('deeplink_watch') || ''   // "Watch Now"
+    };
+
+    function openApp(deeplink) {
+        var launchApp = { category: PRIME.category, appID: PRIME.appId, deeplink: deeplink };
+        if (PRIME.tizenId) { launchApp.tizenID = PRIME.tizenId; }
+        var msg = JSON.stringify({ launchApp: launchApp });
+        logEvent('launchApp: ' + msg);
+        if (isTizen) {
+            // 1000ms delay mirrors the poll example (lets tracking beacons flush).
+            setTimeout(function () {
+                window.parent.postMessage(msg, "*");
+            }, 1000);
+        }
+    }
+
+    // ── Character jump over a CTA button ──
+    // Button rects from the CSS: #ctaWrap left 96 / top 380, label 20px +
+    // 20px margin -> button y 420–508; #ctaWatch 280 wide. (The static
+    // "Find out what happens next" line sits right of it, x ~408–780,
+    // below the y 410 take-off height, so the jump clears it too.)
+    var CTA_RECT = { L: 96, R: 376, T: 420 };   // Watch Now
+    // ref = bottom-centre of the visible artwork at rest (= the wrapper's
+    // transform-origin for the dragon, which scales down while flying);
+    // left/right/height = visible extents from that point at scale 1.
+    var CHARS = {
+        cat:    { id: 'catWrap',    refX: 888,  refY: 860, left: 114, right: 113, height: 340, fly: 1 },
+        dragon: { id: 'dragonWrap', refX: 1340, refY: 560, left: 250, right: 250, height: 520, fly: .5 }
+    };
+
+    function jumpOver(charKey, rect, done) {
+        var c = CHARS[charKey];
+        var el = document.getElementById(c.id);
+        var s = c.fly;
+        function at(x, y, sc) {
+            return 'translate(' + (x - c.refX) + 'px,' + (y - c.refY) + 'px) scale(' + sc + ')';
+        }
+        // Both characters live to the right of the CTA row, so they take off
+        // past the button's right edge, arc over it, land past its left edge
+        // (clamped to stay half on-screen), then return home. Take-off and
+        // landing bottoms sit 10px above the button tops, so the character
+        // never cuts through either button.
+        var mid = (rect.L + rect.R) / 2;
+        var takeoffX = rect.R + c.left * s + 20;
+        var landX = Math.max(rect.L - c.right * s - 20, c.right * s / 2);
+        var edgeY = rect.T - 10;
+        var apexY = Math.max(rect.T - 110, c.height * s + 10);
+        if (!el.animate) { done(); return; }
+
+        el.classList.add('is-jumping');   // lift above the UI layer
+        var anim = el.animate([
+            { transform: 'translate(0px,0px) scale(1)', offset: 0 },
+            { transform: at(takeoffX, edgeY, s), offset: 0.3 },
+            { transform: at(mid, apexY, s), offset: 0.5 },
+            { transform: at(landX, edgeY, s), offset: 0.7 },
+            { transform: 'translate(0px,0px) scale(1)', offset: 1 }
+        ], { duration: 2400, easing: 'ease-in-out' });
+        anim.onfinish = function () {
+            el.classList.remove('is-jumping');
+            done();
+        };
+    }
+
+    function activateCta(index) {
+        if (busy) { return; }
+        busy = true;
+        setFocused(index);
+        var who = (lastSpell === 'light' && isLit) ? 'dragon' : 'cat';
+        logEvent('CTA ' + index + ' -> ' + who + ' jumps');
+        setHeadline('Cats & Dragons',
+            who === 'dragon' ? 'Follow the dragon.' : 'Follow the cat.',
+            'It knows the way to what happens next.');
+        jumpOver(who, CTA_RECT, function () {
+            setHeadline('Prime Video', 'Opening Cats & Dragons…', 'The story continues on Prime Video.');
+            openApp(PRIME.deeplink);
+            setTimeout(function () { busy = false; }, 1200);
+        });
+    }
+
+    // ── Helpers ──
+    function restartAnimation(el, cls) {
+        el.classList.remove(cls);
+        void el.getBoundingClientRect(); // force reflow so the animation replays
+        el.classList.add(cls);
+    }
+
+    function setHeadline(eyebrow, title, sub) {
+        var els = [
+            document.getElementById('headlineEyebrow'),
+            document.getElementById('headlineTitle'),
+            document.getElementById('headlineSub')
+        ];
+        var i;
+        for (i = 0; i < els.length; i++) { els[i].classList.add('is-swapping'); }
+        setTimeout(function () {
+            els[0].textContent = eyebrow;
+            els[1].textContent = title;
+            els[2].textContent = sub;
+            for (i = 0; i < els.length; i++) { els[i].classList.remove('is-swapping'); }
+        }, 350);
+    }
+
+    function setFocused(index) {
+        var i;
+        focusedIndex = index;
+        if (index === 0 || index === 1) { lastCard = index; }
+        for (i = 0; i < focusables.length; i++) {
+            if (i === index) { focusables[i].classList.add('is-focused'); }
+            else { focusables[i].classList.remove('is-focused'); }
+        }
+    }
+
+    function updateCardLabels() {
+        document.getElementById('spellLeftDesc').textContent =
+            isLit ? 'Return the shadows' : 'Reveal what hides in the dark';
+        document.getElementById('nextSwatch').style.backgroundColor =
+            FURS[(furIndex + 1) % FURS.length].swatch;
+    }
+
+    // Fire a glowing bolt from the wand tip to `target`, then burst there.
+    function castBolt(target, color, onHit) {
+        var bolt = document.getElementById('bolt');
+        var burst = document.getElementById('burst');
+        stage.style.setProperty('--bolt', color);
+
+        restartAnimation(document.getElementById('wandFlick'), 'is-casting');
+        var runes = document.getElementById('runes');
+        runes.classList.add('is-flaring');
+        setTimeout(function () { runes.classList.remove('is-flaring'); }, 500);
+
+        bolt.style.transition = 'none';
+        bolt.style.opacity = '1';
+        bolt.style.transform = 'translate(0,0) scale(.6)';
+        void bolt.getBoundingClientRect();
+        bolt.style.transition = 'transform .7s cubic-bezier(.5,0,.6,1), opacity .2s ease .6s';
+        bolt.style.transform = 'translate(' + (target.x - WAND_TIP.x) + 'px,' +
+            (target.y - WAND_TIP.y) + 'px) scale(1.2)';
+
+        setTimeout(function () {
+            bolt.style.opacity = '0';
+            burst.style.left = target.x + 'px';
+            burst.style.top = target.y + 'px';
+            restartAnimation(burst, 'is-bursting');
+            onHit();
+        }, 700);
+    }
+
+    function revealCta() {
+        stage.classList.add('has-cast');
+    }
+
+    // ── Outcome A (LEFT): light on, hidden dragon appears ──
+    function castLight() {
+        if (busy) { return; }
+        busy = true;
+        setFocused(0);
+        lastSpell = 'light';
+        logEvent('Cast: Illumina');
+        castBolt(ORB_POS, '#ffe6b0', function () {
+            isLit = !isLit;
+            if (isLit) {
+                stage.classList.add('is-lit');
+                setHeadline('Illumina', 'You were never alone.', 'A dragon has been watching from the shadows.');
+            } else {
+                stage.classList.remove('is-lit');
+                setHeadline('Nox', 'The shadows return.', 'But now you know what waits in them.');
+            }
+            updateCardLabels();
+            revealCta();
+            setTimeout(function () { busy = false; }, 800);
+        });
+    }
+
+    // ── Outcome B (RIGHT): cat fur colour change (crossfade between pre-tinted art) ──
+    function castFur() {
+        if (busy) { return; }
+        busy = true;
+        setFocused(1);
+        lastSpell = 'fur';
+        logEvent('Cast: Chromafur');
+        furIndex = (furIndex + 1) % FURS.length;
+        var f = FURS[furIndex];
+        castBolt(CAT_POS, f.bolt, function () {
+            var base = document.getElementById('catBase');
+            var tint = document.getElementById('catTint');
+            tint.src = f.src;
+            restartAnimation(tint, 'is-fading');
+            restartAnimation(document.getElementById('catInner'), 'is-hopping');
+            setTimeout(function () {
+                base.src = f.src;
+                tint.classList.remove('is-fading');
+            }, 1150);
+            if (furIndex === 0) {
+                setHeadline('Chromafur', 'Back to midnight black.', 'The cat seems to prefer it.');
+            } else {
+                setHeadline('Chromafur', 'The cat turns ' + f.name + '.', 'Some magic leaves a mark.');
+            }
+            updateCardLabels();
+            revealCta();
+            setTimeout(function () { busy = false; }, 1200);
+        });
+    }
+
+    function enterChoose() {
+        if (state !== 'intro') { return; }
+        if (introTimer) { clearTimeout(introTimer); introTimer = null; }
+        state = 'choose';
+        stage.classList.remove('is-intro');
+        setHeadline('Choose your spell', 'Two spells. Two secrets.', 'Press LEFT or RIGHT on your remote to cast.');
+    }
+
+    function closeMicrosite(exitRoute) {
+        logEvent('Closing microsite: ' + exitRoute);
+        if (isTizen) {
+            setTimeout(function () {
+                window.parent.postMessage('{"close":""}', "*");
+            }, 1000);
+        }
+    }
+
+    function onKeyDown(event) {
+        var keyCode = event.keyCode;
+
+        if (KeyCodes.EXIT.indexOf(keyCode) >= 0) {
+            closeMicrosite('remoteExitButton');
+            return;
+        }
+        if (KeyCodes.RETURN.indexOf(keyCode) >= 0) {
+            closeMicrosite('remoteReturnButton');
+            return;
+        }
+        if (state === 'intro') {
+            if (KeyCodes.ENTER.indexOf(keyCode) >= 0 ||
+                KeyCodes.LEFT.indexOf(keyCode) >= 0 ||
+                KeyCodes.RIGHT.indexOf(keyCode) >= 0) {
+                enterChoose();
+            }
+            return;
+        }
+        if (busy) { return; }
+        var inCtaRow = focusedIndex >= 2;
+        var ctaVisible = stage.classList.contains('has-cast');
+
+        if (KeyCodes.UP.indexOf(keyCode) >= 0) {
+            if (ctaVisible && !inCtaRow) { setFocused(2); }
+            return;
+        }
+        if (KeyCodes.DOWN.indexOf(keyCode) >= 0) {
+            if (inCtaRow) { setFocused(lastCard); }
+            return;
+        }
+        // Watch Now is the only control in the CTA row, so LEFT/RIGHT do
+        // nothing there (DOWN goes back to the spells).
+        if (KeyCodes.LEFT.indexOf(keyCode) >= 0) {
+            if (!inCtaRow) { castLight(); }
+            return;
+        }
+        if (KeyCodes.RIGHT.indexOf(keyCode) >= 0) {
+            if (!inCtaRow) { castFur(); }
+            return;
+        }
+        if (KeyCodes.ENTER.indexOf(keyCode) >= 0) {
+            if (inCtaRow) { activateCta(2); }
+            else if (focusedIndex === 1) { castFur(); }
+            else { castLight(); }
+        }
+    }
+
+    function onLoad() {
+        logEvent('Microsite loading. Platform: ' + (isTizen ? 'Tizen' : 'Browser'));
+
+        buildAtmosphere();
+
+        // Preload fur variants so the crossfade never waits on the network
+        var i;
+        for (i = 1; i < FURS.length; i++) { (new Image()).src = FURS[i].src; }
+
+        focusables = [
+            document.getElementById('spellLeft'),
+            document.getElementById('spellRight'),
+            document.getElementById('ctaWatch')
+        ];
+        // Mouse/pointer support for desktop testing
+        focusables[0].addEventListener('click', function () { if (state === 'choose') { castLight(); } });
+        focusables[1].addEventListener('click', function () { if (state === 'choose') { castFur(); } });
+        focusables[2].addEventListener('click', function () { if (stage.classList.contains('has-cast')) { activateCta(2); } });
+        stage.addEventListener('click', function () { if (state === 'intro') { enterChoose(); } });
+
+        updateCardLabels();
+        introTimer = setTimeout(enterChoose, 4000);
+
+        if (isTizen) {
+            setTimeout(function () {
+                window.parent.postMessage('{"registerKey":"Return"}', "*");
+            }, 2000);
+        }
+
+        logEvent('Microsite ready.');
+    }
+
+    window.$SAMSUNG.onLoad = onLoad;
+    window.$SAMSUNG.onKeyDown = onKeyDown;
+    window.$SAMSUNG.closeMicrosite = closeMicrosite;
+
+    document.addEventListener('keydown', onKeyDown);
+
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+        onLoad();
+    } else {
+        document.addEventListener('DOMContentLoaded', onLoad);
+    }
+})();
+</script>
+
+</body>
+</html>

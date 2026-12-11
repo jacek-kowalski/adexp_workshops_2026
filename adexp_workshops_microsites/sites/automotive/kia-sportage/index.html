@@ -1,0 +1,2073 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080, initial-scale=1">
+<title>The Kia Sportage — Samsung TV Microsite</title>
+<style>
+    /* ===== Reset =====
+       The design is authored at a fixed 1920x1080 canvas (#stage) and
+       scaled to fill whatever the real screen is (FHD/4K/8K, all 16:9)
+       via JS-driven transform:scale — see the scaleStage() script near
+       the end of <body>. html/body fill the actual viewport so #stage's
+       centering math (window.innerWidth/innerHeight) is correct. */
+    html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: #05141f;
+        overflow: hidden;
+        font-family: 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    #stage {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #05141f;
+        color: #fff;
+        transform-origin: top left;
+    }
+
+    /* ===== Vertical one-pager track =====
+       Both screens are stacked in a 1920x2160 track. Moving between them
+       is a GPU transform, not native scrolling (native scroll + a scaled
+       stage is unreliable on TV). */
+    #track {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1920px;
+        height: 4320px;           /* 4 screens x 1080; offset set by JS */
+        -webkit-transition: -webkit-transform .7s cubic-bezier(.65, 0, .35, 1);
+        transition: transform .7s cubic-bezier(.65, 0, .35, 1);
+        will-change: transform;
+    }
+    .screen {
+        position: absolute;
+        left: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+    }
+    #screenHero { top: 0; }
+    #screenColours { top: 1080px; }
+    #screenTrims { top: 2160px; }
+    #screenSpecs { top: 3240px; }
+
+    /* ================================================================
+       SCREEN 1 — HIGHLIGHTS (background video)
+       ================================================================ */
+    #heroMedia {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        background: #05141f;
+    }
+    #heroVideo {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: none;
+    }
+    #heroVideo.is-active { display: block; }
+
+    /* YouTube fallback player. Over-scaled 1.36x so the player's own
+       title bar / logo fall outside the visible area. Never focusable,
+       never receives pointer events. */
+    #ytWrap {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1920px;
+        height: 1080px;
+        -webkit-transform: scale(1.36);
+        transform: scale(1.36);
+        pointer-events: none;
+        display: none;
+    }
+    #ytWrap.is-active { display: block; }
+    #ytWrap iframe {
+        width: 1920px;
+        height: 1080px;
+        border: 0;
+        display: block;
+    }
+
+    /* One poster per option: covers loading gaps and is the permanent
+       fallback (slow Ken Burns zoom) if no video can play. */
+    .hero-poster {
+        position: absolute;
+        inset: 0;
+        background-color: #0b2233;
+        background-size: cover;
+        background-position: center;
+        opacity: 0;
+        -webkit-transition: opacity .5s ease;
+        transition: opacity .5s ease;
+    }
+    .hero-poster.is-visible { opacity: 1; }
+    .hero-poster.is-kenburns {
+        -webkit-animation: kenburns 20s ease-in-out infinite alternate;
+        animation: kenburns 20s ease-in-out infinite alternate;
+    }
+    @-webkit-keyframes kenburns {
+        from { -webkit-transform: scale(1); }
+        to   { -webkit-transform: scale(1.1) translate(-1.5%, -1%); }
+    }
+    @keyframes kenburns {
+        from { transform: scale(1); }
+        to   { transform: scale(1.1) translate(-1.5%, -1%); }
+    }
+
+    #heroScrimLeft {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 1100px;
+        background: linear-gradient(90deg, rgba(5,20,31,.88) 0%, rgba(5,20,31,.7) 40%, rgba(5,20,31,.25) 78%, rgba(5,20,31,0) 100%);
+        pointer-events: none;
+    }
+    #heroScrimBottom {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 440px;
+        background: linear-gradient(0deg, rgba(5,20,31,.95) 0%, rgba(5,20,31,.75) 40%, rgba(5,20,31,0) 100%);
+        pointer-events: none;
+    }
+    #heroScrimTop {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 200px;
+        background: linear-gradient(180deg, rgba(5,20,31,.7) 0%, rgba(5,20,31,0) 100%);
+        pointer-events: none;
+    }
+
+    /* ----- Brand row ----- */
+    .brand-row {
+        position: absolute;
+        left: 96px;
+        top: 72px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        gap: 22px;
+    }
+    .brand-logo {
+        height: 40px;
+        width: auto;
+        display: block;
+    }
+    .brand-logo-text {
+        display: none;
+        font: 700 40px/1 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        letter-spacing: .12em;
+    }
+    .brand-row.is-logo-missing .brand-logo { display: none; }
+    .brand-row.is-logo-missing .brand-logo-text { display: block; }
+    .brand-divider {
+        width: 1px;
+        height: 32px;
+        background: rgba(255,255,255,.35);
+    }
+    .brand-model {
+        font: 400 28px/1 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        letter-spacing: .2em;
+        text-transform: uppercase;
+    }
+
+    /* ----- Hero copy (changes per option) ----- */
+    #heroCopy {
+        position: absolute;
+        left: 96px;
+        top: 260px;
+        width: 820px;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+        -webkit-transition: opacity .18s ease, -webkit-transform .18s ease;
+        transition: opacity .18s ease, transform .18s ease;
+    }
+    #heroCopy.is-swapping {
+        opacity: 0;
+        -webkit-transform: translateY(10px);
+        transform: translateY(10px);
+    }
+    .eyebrow {
+        font: 500 22px/1 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        letter-spacing: .22em;
+        text-transform: uppercase;
+        color: rgba(255,255,255,.7);
+    }
+    .hero-headline {
+        font: 600 68px/1.06 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        letter-spacing: -.02em;
+    }
+    .hero-detail {
+        font: 300 30px/1.4 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        color: rgba(255,255,255,.88);
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        max-height: 126px; /* 3 lines x 42px */
+    }
+    .chip-row {
+        display: flex;
+        gap: 14px;
+        flex-wrap: nowrap;
+    }
+    .chip {
+        padding: 10px 18px;
+        border-radius: 999px;
+        background: rgba(255,255,255,.12);
+        border: 1px solid rgba(255,255,255,.22);
+        -webkit-backdrop-filter: blur(12px);
+        backdrop-filter: blur(12px);
+        font: 400 22px/1 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        white-space: nowrap;
+    }
+
+    /* ----- Option tabs (LEFT/RIGHT) ----- */
+    #optionTabs {
+        position: absolute;
+        left: 96px;
+        right: 96px;
+        bottom: 120px;
+        height: 150px;
+        display: flex;
+        gap: 48px;
+    }
+    .option-tab {
+        position: relative;
+        width: 544px;
+        height: 150px;
+        box-sizing: border-box;
+        padding: 30px 28px 0;
+        border-radius: 0 0 14px 14px;
+        color: rgba(255,255,255,.55);
+        -webkit-transition: background .2s ease, color .2s ease;
+        transition: background .2s ease, color .2s ease;
+    }
+    .tab-progress {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 4px;
+        background: rgba(255,255,255,.28);
+        overflow: hidden;
+    }
+    .tab-progress-fill {
+        width: 0;
+        height: 100%;
+        background: #fff;
+    }
+    .tab-num {
+        font: 500 20px/1 ui-monospace, Menlo, monospace;
+        letter-spacing: .16em;
+        margin-bottom: 14px;
+    }
+    .tab-title {
+        font: 300 32px/1.15 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        white-space: nowrap;
+    }
+    .tab-title b { font-weight: 700; }
+    .tab-sub {
+        font: 300 24px/1.3 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        margin-top: 6px;
+        white-space: nowrap;
+    }
+    /* TV-remote focus state */
+    .option-tab.is-focused {
+        color: #fff;
+        background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.04));
+        -webkit-backdrop-filter: blur(16px);
+        backdrop-filter: blur(16px);
+    }
+    .option-tab.is-focused .tab-progress { height: 6px; }
+
+    /* ----- Hints ----- */
+    .nav-hint {
+        position: absolute;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 14px;
+        font: 500 22px/1 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        color: rgba(255,255,255,.82);
+        pointer-events: none;
+    }
+    .key-cap {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        border: 2px solid rgba(255,255,255,.7);
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        letter-spacing: 0;
+    }
+    #downHint { bottom: 48px; }
+    #downHint .key-cap {
+        -webkit-animation: nudgeDown 1.6s ease-in-out infinite;
+        animation: nudgeDown 1.6s ease-in-out infinite;
+    }
+    @-webkit-keyframes nudgeDown { 0%,100% { -webkit-transform: translateY(0); } 50% { -webkit-transform: translateY(6px); } }
+    @keyframes nudgeDown { 0%,100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
+    #upHint, #upHint3, #upHint4 { top: 32px; }
+
+    .legal {
+        position: absolute;
+        left: 96px;
+        right: 96px;
+        bottom: 18px;
+        font: 400 16px/1.4 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        color: rgba(255,255,255,.45);
+        pointer-events: none;
+    }
+
+    /* ================================================================
+       SCREENS 2 + 3 — light studio
+       Kia's 360° renders are JPGs on a light studio backdrop;
+       mix-blend-mode:multiply on the <img> drops that backdrop into
+       this gradient so the car sits directly on the page.
+       ================================================================ */
+    .screen-light {
+        color: #05141f;
+        background: radial-gradient(ellipse 1300px 700px at 960px 500px, #ffffff 0%, #f1f3f5 55%, #dde2e6 100%);
+    }
+    .screen-light .eyebrow { color: rgba(5,20,31,.55); }
+    .screen-light .nav-hint { color: rgba(5,20,31,.75); }
+    .screen-light .key-cap { border-color: rgba(5,20,31,.55); }
+    .screen-light .legal { color: rgba(5,20,31,.5); }
+
+    #colourHeading, #trimHeading {
+        position: absolute;
+        left: 96px;
+        top: 110px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+    .colour-title {
+        font: 600 56px/1.05 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        letter-spacing: -.02em;
+    }
+
+    /* Render stage: frames are 1919x850 (ratio 2.258) → 1400 x 620,
+       centred on the canvas: left = (1920 − 1400) / 2 = 260 */
+    .render-stage {
+        position: absolute;
+        left: 260px;
+        width: 1400px;
+        height: 620px;
+    }
+    #carStage { top: 160px; }    /* y 160–780 */
+    #sideStage { top: 150px; }   /* y 150–770 */
+    .car-img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        opacity: 0;
+        mix-blend-mode: multiply;
+        -webkit-transition: opacity .35s ease;
+        transition: opacity .35s ease;
+    }
+    .car-img.is-front { opacity: 1; }
+    .car-missing {
+        position: absolute;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        font: 400 24px/1.4 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        color: rgba(5,20,31,.4);
+    }
+    .render-stage.is-missing .car-missing { display: flex; }
+
+    #colourInfo {
+        position: absolute;
+        left: 260px;
+        top: 796px;
+        width: 1400px;
+        text-align: center;
+    }
+    #colourName {
+        font: 600 40px/1.1 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    }
+    #colourTrim {
+        margin-top: 8px;
+        font: 400 22px/1.2 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        color: rgba(5,20,31,.6);
+    }
+
+    /* Swatches: N x 72px + (N−1) x 36px gap, centred on x=960 (JS sets left).
+       Focus = scale 1.18 (+6.5px/side) + 8px ring ≈ 16px overflow < 18px half-gap. */
+    #swatches {
+        position: absolute;
+        top: 908px;
+        height: 72px;
+        display: flex;
+        gap: 36px;
+    }
+    .swatch {
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        background-size: cover;
+        background-position: center;
+        box-shadow: inset 0 0 0 1px rgba(5,20,31,.18), 0 6px 16px rgba(5,20,31,.22);
+        -webkit-transition: -webkit-transform .15s ease, box-shadow .15s ease;
+        transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .swatch.is-focused {
+        -webkit-transform: scale(1.18);
+        transform: scale(1.18);
+        box-shadow: 0 0 0 4px #f4f6f8, 0 0 0 8px #05141f, 0 10px 24px rgba(5,20,31,.3);
+    }
+    .swatch-arrow {
+        position: absolute;
+        width: 48px;
+        height: 48px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 22px;
+        color: rgba(5,20,31,.7);
+        -webkit-transition: opacity .2s ease;
+        transition: opacity .2s ease;
+    }
+    .swatch-arrow.is-disabled { opacity: .18; }
+    #swatchPrev, #swatchNext { top: 920px; }
+
+    /* Screen 2 → 3 hint, bottom-right, vertically centred on the swatch row (908 + 36 − 20) */
+    #trimHint {
+        left: auto;
+        right: 96px;
+        top: 924px;
+    }
+    #trimHint .key-cap {
+        -webkit-animation: nudgeDown 1.6s ease-in-out infinite;
+        animation: nudgeDown 1.6s ease-in-out infinite;
+    }
+
+    /* ----- Screen 3: trim info + slider ----- */
+    #trimInfo {
+        position: absolute;
+        left: 96px;
+        right: 96px;
+        top: 782px;
+        text-align: center;
+    }
+    #trimName {
+        font: 600 40px/1.1 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    }
+    #trimFeatures {
+        margin-top: 10px;
+        font: 400 22px/1.3 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        color: rgba(5,20,31,.65);
+        white-space: nowrap;
+    }
+
+    /* Trim slider: 2 x 480px + 48px = 1008 → left (1920 − 1008) / 2 = 456.
+       Focus = scale 1.06 (+14.4px/side) + 8px ring (~8.5 scaled) ≈ 23px < 24px half-gap. */
+    #trimTiles {
+        position: absolute;
+        left: 456px;
+        top: 878px;
+        height: 120px;
+        display: flex;
+        gap: 48px;
+    }
+    .trim-tile {
+        width: 480px;
+        height: 120px;
+        box-sizing: border-box;
+        padding: 0 24px 0 14px;
+        border-radius: 60px;
+        background: #fff;
+        border: 1px solid rgba(5,20,31,.12);
+        box-shadow: 0 8px 22px rgba(5,20,31,.10);
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        -webkit-transition: -webkit-transform .15s ease, box-shadow .15s ease;
+        transition: transform .15s ease, box-shadow .15s ease;
+    }
+    /* Wheel chip: 96px circle showing the real rim, cropped by JS
+       (background-size/position) out of the side-profile render. */
+    .trim-thumb {
+        width: 96px;
+        height: 96px;
+        flex: 0 0 96px;
+        border-radius: 50%;
+        background-color: #eef0f2;
+        background-repeat: no-repeat;
+        box-shadow: inset 0 0 0 1px rgba(5,20,31,.14);
+    }
+    .trim-tile-name { font: 600 26px/1.1 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif; white-space: nowrap; }
+    .trim-tile-sub { margin-top: 6px; font: 400 20px/1.2 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif; color: rgba(5,20,31,.6); white-space: nowrap; }
+    .trim-tile.is-focused {
+        -webkit-transform: scale(1.06);
+        transform: scale(1.06);
+        box-shadow: 0 0 0 4px #f4f6f8, 0 0 0 8px #05141f, 0 14px 30px rgba(5,20,31,.25);
+    }
+    /* Arrows 48px wide, 28px clear of the row: 456 − 28 − 48 = 380; 456 + 1008 + 28 = 1492 */
+    #trimPrev { top: 914px; left: 380px; }
+    #trimNext { top: 914px; left: 1492px; }
+
+    /* Screen 3 → 4 hint, right edge on the trim-name row (y 784–824).
+       Hint ≈ 300px wide → x ≈ 1524–1824; the centred features line
+       (nowrap, ≈ 900px) ends ≈ x 1410, so no overlap. */
+    #specHint {
+        left: auto;
+        right: 96px;
+        top: 784px;
+    }
+    #specHint .key-cap {
+        -webkit-animation: nudgeDown 1.6s ease-in-out infinite;
+        animation: nudgeDown 1.6s ease-in-out infinite;
+    }
+
+    /* ================================================================
+       SCREEN 4 — SPECIFICATIONS (2-up carousel)
+       ================================================================ */
+    #specHeading {
+        position: absolute;
+        left: 96px;
+        top: 96px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+    #specCounter {
+        position: absolute;
+        right: 96px;
+        top: 150px;
+        font: 500 22px/1 ui-monospace, Menlo, monospace;
+        letter-spacing: .14em;
+        color: rgba(5,20,31,.55);
+    }
+    /* Viewport x 84–1836, y 216–1020 (12px padding all round so the 8px
+       focus ring is never clipped). Inner track at (12,12): two 840px
+       cards + 48px gap = 1728 = exactly the 1752 − 2×12 visible width. */
+    #specViewport {
+        position: absolute;
+        left: 84px;
+        top: 216px;
+        width: 1752px;
+        height: 804px;
+        overflow: hidden;
+    }
+    #specTrack {
+        position: absolute;
+        left: 12px;
+        top: 12px;
+        height: 780px;
+        display: flex;
+        gap: 48px;
+        -webkit-transition: -webkit-transform .45s cubic-bezier(.4, 0, .2, 1);
+        transition: transform .45s cubic-bezier(.4, 0, .2, 1);
+    }
+    /* Card height budget (px): photo 420 (full-bleed) + body [14 + name 44
+       + 8 + sub 30 + 18 + stats 69 + 16 + chips 40 + price ≥64 + pad 28]
+       ≈ 751 ≤ 780. Every text line is nowrap + ellipsis, so wrapping
+       can't break this budget. */
+    .spec-card {
+        width: 840px;
+        height: 780px;
+        flex: 0 0 840px;
+        box-sizing: border-box;
+        border-radius: 24px;
+        background: #fff;
+        border: 1px solid rgba(5,20,31,.10);
+        box-shadow: 0 10px 30px rgba(5,20,31,.10);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        -webkit-transition: box-shadow .15s ease;
+        transition: box-shadow .15s ease;
+    }
+    .spec-card.is-focused {
+        box-shadow: 0 0 0 4px #f4f6f8, 0 0 0 8px #05141f, 0 16px 36px rgba(5,20,31,.22);
+    }
+    /* Photo: full card width, 840 x 420. object-fit:cover on a 1919x850
+       frame scales it to 948 x 420 (crops ~54px per side of studio
+       backdrop); scale(1.06) zooms a little further → ~84% of the frame
+       width stays visible, enough for the front three-quarter car. */
+    .spec-img {
+        position: relative;
+        height: 420px;
+        flex: 0 0 420px;
+        overflow: hidden;
+        background: #fff;
+    }
+    .spec-img img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        -webkit-transform: scale(1.06);
+        transform: scale(1.06);
+        mix-blend-mode: multiply;
+    }
+    .spec-body {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        padding: 0 32px 28px;
+        min-height: 0;
+    }
+    .spec-name-row {
+        margin-top: 14px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+    }
+    .spec-name { font: 600 40px/1.1 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif; white-space: nowrap; }
+    .spec-badge {
+        padding: 8px 14px;
+        border-radius: 999px;
+        background: #05141f;
+        color: #fff;
+        font: 600 16px/1 ui-monospace, Menlo, monospace;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+    .spec-badge.is-hev { background: #0b6e4f; }
+    .spec-badge.is-phev { background: #1f4e8c; }
+    /* Price — last row of the card, pinned to the bottom (margin-top:auto),
+       set apart by a rule and the largest type on the card. */
+    .spec-price-row {
+        margin-top: auto;
+        padding-top: 12px;
+        border-top: 2px solid #05141f;
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        white-space: nowrap;
+    }
+    .spec-price-from {
+        font: 500 18px/1 ui-monospace, Menlo, monospace;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        color: rgba(5,20,31,.6);
+    }
+    .spec-price {
+        font: 700 40px/1 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        color: #05141f;
+    }
+    .spec-price-note {
+        margin-left: auto;
+        font: 400 18px/1 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        color: rgba(5,20,31,.55);
+    }
+    .spec-card.is-focused .spec-price { color: #bb162b; }
+    .spec-sub {
+        margin-top: 8px;
+        font: 400 24px/1.25 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        color: rgba(5,20,31,.65);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    /* Stats: one row of 4 cells in 776px → (776 − 3×16) / 4 = 182px each */
+    .spec-stats {
+        margin-top: 18px;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px 16px;
+    }
+    .spec-stat {
+        background: #f3f5f7;
+        border-radius: 12px;
+        padding: 10px 14px;
+        min-width: 0;
+    }
+    .spec-stat-label {
+        font: 500 15px/1 ui-monospace, Menlo, monospace;
+        letter-spacing: .1em;
+        text-transform: uppercase;
+        color: rgba(5,20,31,.5);
+        white-space: nowrap;
+    }
+    .spec-stat-value {
+        margin-top: 8px;
+        font: 600 24px/1.1 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    /* Highlights: 3 chips on one line (nowrap; ellipsis guards overflow) */
+    .spec-chips {
+        margin-top: 16px;
+        height: 40px;
+        display: flex;
+        gap: 10px;
+        overflow: hidden;
+    }
+    .spec-chip {
+        padding: 0 14px;
+        height: 40px;
+        line-height: 40px;
+        border-radius: 20px;
+        background: #f3f5f7;
+        font: 400 18px/40px 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+    }
+    /* Arrows centred on the viewport (216 + 804/2 − 24 = 594) */
+    #specPrev { top: 594px; left: 24px; }
+    #specNext { top: 594px; left: 1848px; }
+
+    /* "Send to me" — sits on the price row of every card. Focused card →
+       red, same as the price. Activated with OK; opens the QR overlay. */
+    .spec-send {
+        margin-left: 20px;
+        height: 48px;
+        padding: 0 24px;
+        border-radius: 24px;
+        background: #f3f5f7;
+        color: #05141f;
+        font: 600 20px/48px 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        white-space: nowrap;
+        flex: 0 0 auto;
+    }
+    .spec-card.is-focused .spec-send { background: #bb162b; color: #fff; }
+
+    /* QR overlay — full stage, dark scrim, white panel centred */
+    #qrOverlay {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1920px;
+        height: 1080px;
+        z-index: 50;
+        display: none;
+        -webkit-box-align: center;
+        align-items: center;
+        justify-content: center;
+        background: rgba(5,20,31,.82);
+        -webkit-backdrop-filter: blur(6px);
+        backdrop-filter: blur(6px);
+    }
+    #qrOverlay.is-open { display: flex; }
+    .qr-panel {
+        width: 640px;
+        box-sizing: border-box;
+        padding: 48px 56px 40px;
+        border-radius: 28px;
+        background: #fff;
+        color: #05141f;
+        text-align: center;
+        box-shadow: 0 24px 60px rgba(0,0,0,.35);
+    }
+    .qr-eyebrow {
+        font: 500 18px/1 ui-monospace, Menlo, monospace;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        color: rgba(5,20,31,.55);
+    }
+    .qr-title {
+        margin-top: 14px;
+        font: 600 44px/1.15 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    }
+    .qr-sub {
+        margin-top: 10px;
+        font: 400 22px/1.3 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        color: rgba(5,20,31,.7);
+    }
+    #qrCanvasWrap {
+        margin: 26px auto 0;
+        width: 340px;
+        height: 340px;
+    }
+    #qrCanvasWrap canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        image-rendering: pixelated;
+    }
+    .qr-note {
+        margin-top: 22px;
+        font: 400 20px/1.35 'KiaSignature', 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        color: rgba(5,20,31,.7);
+    }
+    .qr-close {
+        margin-top: 18px;
+        font: 500 16px/1 ui-monospace, Menlo, monospace;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        color: rgba(5,20,31,.5);
+    }
+</style>
+</head>
+<body>
+
+<div id="stage" data-screen-label="kia-sportage">
+  <div id="track">
+
+    <!-- ============ SCREEN 1 · HIGHLIGHTS ============ -->
+    <section id="screenHero" class="screen">
+        <div id="heroMedia">
+            <video id="heroVideo" muted autoplay loop playsinline preload="auto"></video>
+            <div id="ytWrap"><div id="ytPlayer"></div></div>
+            <div id="heroPosters"></div>
+        </div>
+        <div id="heroScrimTop"></div>
+        <div id="heroScrimLeft"></div>
+        <div id="heroScrimBottom"></div>
+
+        <div class="brand-row" id="brandRow">
+            <img class="brand-logo" id="brandLogo" src="https://www.kia.com/etc.clientlibs/settings/wcm/designs/kia-uk/clientlib/resources/rbr/logo_kia_white-rbr.png" alt="Kia">
+            <span class="brand-logo-text">KIA</span>
+            <div class="brand-divider"></div>
+            <div class="brand-model">The Kia Sportage</div>
+        </div>
+
+        <div id="heroCopy">
+            <div class="eyebrow" id="heroEyebrow">Expand your horizons</div>
+            <div class="hero-headline" id="heroHeadline"></div>
+            <div class="chip-row" id="heroChips"></div>
+        </div>
+
+        <div id="optionTabs">
+            <div class="option-tab" data-index="0">
+                <div class="tab-progress"><div class="tab-progress-fill"></div></div>
+                <div class="tab-num">01</div>
+                <div class="tab-title"><b>Progressive</b> SUV styling</div>
+                <div class="tab-sub">with exciting new details</div>
+            </div>
+            <div class="option-tab" data-index="1">
+                <div class="tab-progress"><div class="tab-progress-fill"></div></div>
+                <div class="tab-num">02</div>
+                <div class="tab-title"><b>Spacious</b> &amp; refined cabin</div>
+                <div class="tab-sub">room for everyone, and everything</div>
+            </div>
+            <div class="option-tab" data-index="2">
+                <div class="tab-progress"><div class="tab-progress-fill"></div></div>
+                <div class="tab-num">03</div>
+                <div class="tab-title"><b>Innovative tech</b></div>
+                <div class="tab-sub">for all-round enhanced driving</div>
+            </div>
+        </div>
+
+        <div class="nav-hint" id="downHint"><span class="key-cap">&#9660;</span>Choose your colour</div>
+        <div class="legal">Imagery and video are for illustration purposes only and may not be to full UK specification.</div>
+    </section>
+
+    <!-- ============ SCREEN 2 · COLOURS ============ -->
+    <section id="screenColours" class="screen screen-light">
+        <div class="nav-hint" id="upHint"><span class="key-cap">&#9650;</span>Back to highlights</div>
+
+        <div id="colourHeading">
+            <div class="eyebrow">Exterior colour</div>
+            <div class="colour-title">Choose your statement.</div>
+        </div>
+
+        <div id="carStage" class="render-stage">
+            <img class="car-img is-front" id="carImgA" alt="">
+            <img class="car-img" id="carImgB" alt="">
+            <div class="car-missing">Vehicle image unavailable</div>
+        </div>
+
+        <div id="colourInfo">
+            <div id="colourName"></div>
+            <div id="colourTrim"></div>
+        </div>
+
+        <div class="swatch-arrow" id="swatchPrev">&#9664;</div>
+        <div id="swatches"></div>
+        <div class="swatch-arrow" id="swatchNext">&#9654;</div>
+
+        <div class="nav-hint" id="trimHint"><span class="key-cap">&#9660;</span>Choose your trim</div>
+
+        <div class="legal">Images shown for illustration purposes only and may not be to full UK specification.</div>
+    </section>
+
+    <!-- ============ SCREEN 3 · TRIMS ============ -->
+    <section id="screenTrims" class="screen screen-light">
+        <div class="nav-hint" id="upHint3"><span class="key-cap">&#9650;</span>Back to colours</div>
+
+        <div id="trimHeading">
+            <div class="eyebrow" id="trimEyebrow">Trim level</div>
+            <div class="colour-title">Find the one for you.</div>
+        </div>
+
+        <div id="sideStage" class="render-stage">
+            <img class="car-img is-front" id="sideImgA" alt="">
+            <img class="car-img" id="sideImgB" alt="">
+            <div class="car-missing">Vehicle image unavailable</div>
+        </div>
+
+        <div id="trimInfo">
+            <div id="trimName"></div>
+            <div id="trimFeatures"></div>
+        </div>
+
+        <div class="swatch-arrow" id="trimPrev">&#9664;</div>
+        <div id="trimTiles"></div>
+        <div class="swatch-arrow" id="trimNext">&#9654;</div>
+
+        <div class="nav-hint" id="specHint"><span class="key-cap">&#9660;</span>Specifications</div>
+
+        <div class="legal">Images shown for illustration purposes only and may not be to full UK specification. Vehicle shown: Sportage GT-Line Hybrid; equipment varies by trim and powertrain.</div>
+    </section>
+
+    <!-- ============ SCREEN 4 · SPECIFICATIONS ============ -->
+    <section id="screenSpecs" class="screen screen-light">
+        <div class="nav-hint" id="upHint4"><span class="key-cap">&#9650;</span>Back to wheels</div>
+
+        <div id="specHeading">
+            <div class="eyebrow" id="specEyebrow"></div>
+            <div class="colour-title">Choose your specification.</div>
+        </div>
+        <div id="specCounter"></div>
+
+        <div class="swatch-arrow" id="specPrev">&#9664;</div>
+        <div id="specViewport"><div id="specTrack"></div></div>
+        <div class="swatch-arrow" id="specNext">&#9654;</div>
+
+        <div class="legal">Prices are On The Road (OTR) with standard paint, from kia.com/uk (Dec 2026); premium paint +£675. Specification, WLTP figures and prices subject to change. Images for illustration only; vehicle shown: Sportage GT-Line Hybrid.</div>
+    </section>
+
+  </div>
+
+  <!-- "Send to me" QR overlay — opened from a spec card, closed by RETURN / OK / UP -->
+  <div id="qrOverlay">
+    <div class="qr-panel">
+        <div class="qr-eyebrow">Send to me</div>
+        <div class="qr-title">Scan to view this specification.</div>
+        <div class="qr-sub" id="qrSub"></div>
+        <div id="qrCanvasWrap"></div>
+        <div class="qr-note">Opens the Kia UK specification page for this model on your phone.</div>
+        <div class="qr-close">RETURN to close</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/**
+ * Stage scaler — the design is authored at a fixed 1920x1080 canvas and
+ * must fill the real screen at any resolution (FHD/4K/8K Smart TVs, or a
+ * PC browser window). All target resolutions are 16:9, same as the stage,
+ * so a single uniform scale (no letterboxing) always exactly fills the
+ * viewport. Not responsive by intent — this is a full-screen TV canvas,
+ * not a reflowing web page.
+ */
+(function () {
+    'use strict';
+
+    var STAGE_W = 1920, STAGE_H = 1080;
+    var stage = document.getElementById('stage');
+
+    function scaleStage() {
+        var scale = Math.min(
+            window.innerWidth / STAGE_W,
+            window.innerHeight / STAGE_H
+        );
+        stage.style.transform = 'scale(' + scale + ')';
+        // Center the scaled stage on the viewport (a no-op when the
+        // viewport is exactly 16:9, since scale then fills it exactly).
+        stage.style.left = ((window.innerWidth - STAGE_W * scale) / 2) + 'px';
+        stage.style.top = ((window.innerHeight - STAGE_H * scale) / 2) + 'px';
+    }
+
+    scaleStage();
+    window.addEventListener('resize', scaleStage);
+})();
+</script>
+
+<script>
+/* qrcode-generator v1.4.4 (lite) | MIT License | https://github.com/kazuhikoarase/qrcode-generator */
+var qrcode=function(){var r=function(r,t){var n=r,e=f[t],o=null,u=0,a=null,i=[],v={},k=function(r,t){o=function(r){for(var t=new Array(r),n=0;n<r;n+=1){t[n]=new Array(r);for(var e=0;e<r;e+=1)t[n][e]=null}return t}(u=4*n+17),p(0,0),p(u-7,0),p(0,u-7),d(),L(),y(r,t),n>=7&&B(r),null==a&&(a=A(n,e,i)),w(a,t)},p=function(r,t){for(var n=-1;n<=7;n+=1)if(!(r+n<=-1||u<=r+n))for(var e=-1;e<=7;e+=1)t+e<=-1||u<=t+e||(o[r+n][t+e]=0<=n&&n<=6&&(0==e||6==e)||0<=e&&e<=6&&(0==n||6==n)||2<=n&&n<=4&&2<=e&&e<=4)},L=function(){for(var r=8;r<u-8;r+=1)null==o[r][6]&&(o[r][6]=r%2==0);for(var t=8;t<u-8;t+=1)null==o[6][t]&&(o[6][t]=t%2==0)},d=function(){for(var r=g.getPatternPosition(n),t=0;t<r.length;t+=1)for(var e=0;e<r.length;e+=1){var u=r[t],a=r[e];if(null==o[u][a])for(var f=-2;f<=2;f+=1)for(var i=-2;i<=2;i+=1)o[u+f][a+i]=-2==f||2==f||-2==i||2==i||0==f&&0==i}},B=function(r){for(var t=g.getBCHTypeNumber(n),e=0;e<18;e+=1){var a=!r&&1==(t>>e&1);o[Math.floor(e/3)][e%3+u-8-3]=a}for(e=0;e<18;e+=1){a=!r&&1==(t>>e&1);o[e%3+u-8-3][Math.floor(e/3)]=a}},y=function(r,t){for(var n=e<<3|t,a=g.getBCHTypeInfo(n),f=0;f<15;f+=1){var i=!r&&1==(a>>f&1);f<6?o[f][8]=i:f<8?o[f+1][8]=i:o[u-15+f][8]=i}for(f=0;f<15;f+=1){i=!r&&1==(a>>f&1);f<8?o[8][u-f-1]=i:f<9?o[8][15-f-1+1]=i:o[8][15-f-1]=i}o[u-8][8]=!r},w=function(r,t){for(var n=-1,e=u-1,a=7,f=0,i=g.getMaskFunction(t),c=u-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var h=0;h<2;h+=1)if(null==o[e][c-h]){var l=!1;f<r.length&&(l=1==(r[f]>>>a&1)),i(e,c-h)&&(l=!l),o[e][c-h]=l,-1==(a-=1)&&(f+=1,a=7)}if((e+=n)<0||u<=e){e-=n,n=-n;break}}},A=function(r,t,n){for(var e=h.getRSBlocks(r,t),o=l(),u=0;u<n.length;u+=1){var a=n[u];o.put(a.getMode(),4),o.put(a.getLength(),g.getLengthInBits(a.getMode(),r)),a.write(o)}var f=0;for(u=0;u<e.length;u+=1)f+=e[u].dataCount;if(o.getLengthInBits()>8*f)throw"code length overflow. ("+o.getLengthInBits()+">"+8*f+")";for(o.getLengthInBits()+4<=8*f&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*f||(o.put(236,8),o.getLengthInBits()>=8*f));)o.put(17,8);return function(r,t){for(var n=0,e=0,o=0,u=new Array(t.length),a=new Array(t.length),f=0;f<t.length;f+=1){var i=t[f].dataCount,h=t[f].totalCount-i;e=Math.max(e,i),o=Math.max(o,h),u[f]=new Array(i);for(var l=0;l<u[f].length;l+=1)u[f][l]=255&r.getBuffer()[l+n];n+=i;var s=g.getErrorCorrectPolynomial(h),v=c(u[f],s.getLength()-1).mod(s);for(a[f]=new Array(s.getLength()-1),l=0;l<a[f].length;l+=1){var k=l+v.getLength()-a[f].length;a[f][l]=k>=0?v.getAt(k):0}}var p=0;for(l=0;l<t.length;l+=1)p+=t[l].totalCount;var L=new Array(p),d=0;for(l=0;l<e;l+=1)for(f=0;f<t.length;f+=1)l<u[f].length&&(L[d]=u[f][l],d+=1);for(l=0;l<o;l+=1)for(f=0;f<t.length;f+=1)l<a[f].length&&(L[d]=a[f][l],d+=1);return L}(o,e)};return v.addData=function(r){i.push(s(r)),a=null},v.isDark=function(r,t){if(r<0||u<=r||t<0||u<=t)throw r+","+t;return o[r][t]},v.getModuleCount=function(){return u},v.make=function(){if(n<1){for(var r=1;r<40;r++){for(var t=h.getRSBlocks(r,e),o=l(),u=0;u<i.length;u++){var a=i[u];o.put(a.getMode(),4),o.put(a.getLength(),g.getLengthInBits(a.getMode(),r)),a.write(o)}var f=0;for(u=0;u<t.length;u++)f+=t[u].dataCount;if(o.getLengthInBits()<=8*f)break}n=r}k(!1,function(){for(var r=0,t=0,n=0;n<8;n+=1){k(!0,n);var e=g.getLostPoint(v);(0==n||r>e)&&(r=e,t=n)}return t}())},v};r.stringToBytes=(r.stringToBytesFuncs={default:function(r){for(var t=[],n=0;n<r.length;n+=1)t.push(255&r.charCodeAt(n));return t}}).default;var t,n,e,o,u,a=4,f={L:1,M:0,Q:3,H:2},g=(t=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],n=1335,e=7973,u=function(r){for(var t=0;0!=r;)t+=1,r>>>=1;return t},(o={}).getBCHTypeInfo=function(r){for(var t=r<<10;u(t)-u(n)>=0;)t^=n<<u(t)-u(n);return 21522^(r<<10|t)},o.getBCHTypeNumber=function(r){for(var t=r<<12;u(t)-u(e)>=0;)t^=e<<u(t)-u(e);return r<<12|t},o.getPatternPosition=function(r){return t[r-1]},o.getMaskFunction=function(r){switch(r){case 0:return function(r,t){return(r+t)%2==0};case 1:return function(r,t){return r%2==0};case 2:return function(r,t){return t%3==0};case 3:return function(r,t){return(r+t)%3==0};case 4:return function(r,t){return(Math.floor(r/2)+Math.floor(t/3))%2==0};case 5:return function(r,t){return r*t%2+r*t%3==0};case 6:return function(r,t){return(r*t%2+r*t%3)%2==0};case 7:return function(r,t){return(r*t%3+(r+t)%2)%2==0};default:throw"bad maskPattern:"+r}},o.getErrorCorrectPolynomial=function(r){for(var t=c([1],0),n=0;n<r;n+=1)t=t.multiply(c([1,i.gexp(n)],0));return t},o.getLengthInBits=function(r,t){if(1<=t&&t<10)return 8;if(t<27)return 16;if(t<41)return 16;throw"type:"+t},o.getLostPoint=function(r){for(var t=r.getModuleCount(),n=0,e=0;e<t;e+=1)for(var o=0;o<t;o+=1){for(var u=0,a=r.isDark(e,o),f=-1;f<=1;f+=1)if(!(e+f<0||t<=e+f))for(var g=-1;g<=1;g+=1)o+g<0||t<=o+g||0==f&&0==g||a==r.isDark(e+f,o+g)&&(u+=1);u>5&&(n+=3+u-5)}for(e=0;e<t-1;e+=1)for(o=0;o<t-1;o+=1){var i=0;r.isDark(e,o)&&(i+=1),r.isDark(e+1,o)&&(i+=1),r.isDark(e,o+1)&&(i+=1),r.isDark(e+1,o+1)&&(i+=1),0!=i&&4!=i||(n+=3)}for(e=0;e<t;e+=1)for(o=0;o<t-6;o+=1)r.isDark(e,o)&&!r.isDark(e,o+1)&&r.isDark(e,o+2)&&r.isDark(e,o+3)&&r.isDark(e,o+4)&&!r.isDark(e,o+5)&&r.isDark(e,o+6)&&(n+=40);for(o=0;o<t;o+=1)for(e=0;e<t-6;e+=1)r.isDark(e,o)&&!r.isDark(e+1,o)&&r.isDark(e+2,o)&&r.isDark(e+3,o)&&r.isDark(e+4,o)&&!r.isDark(e+5,o)&&r.isDark(e+6,o)&&(n+=40);var c=0;for(o=0;o<t;o+=1)for(e=0;e<t;e+=1)r.isDark(e,o)&&(c+=1);return n+=Math.abs(100*c/t/t-50)/5*10},o),i=function(){for(var r=new Array(256),t=new Array(256),n=0;n<8;n+=1)r[n]=1<<n;for(n=8;n<256;n+=1)r[n]=r[n-4]^r[n-5]^r[n-6]^r[n-8];for(n=0;n<255;n+=1)t[r[n]]=n;var e={glog:function(r){if(r<1)throw"glog("+r+")";return t[r]},gexp:function(t){for(;t<0;)t+=255;for(;t>=256;)t-=255;return r[t]}};return e}();function c(r,t){if(void 0===r.length)throw r.length+"/"+t;var n=function(){for(var n=0;n<r.length&&0==r[n];)n+=1;for(var e=new Array(r.length-n+t),o=0;o<r.length-n;o+=1)e[o]=r[o+n];return e}(),e={getAt:function(r){return n[r]},getLength:function(){return n.length},multiply:function(r){for(var t=new Array(e.getLength()+r.getLength()-1),n=0;n<e.getLength();n+=1)for(var o=0;o<r.getLength();o+=1)t[n+o]^=i.gexp(i.glog(e.getAt(n))+i.glog(r.getAt(o)));return c(t,0)},mod:function(r){if(e.getLength()-r.getLength()<0)return e;for(var t=i.glog(e.getAt(0))-i.glog(r.getAt(0)),n=new Array(e.getLength()),o=0;o<e.getLength();o+=1)n[o]=e.getAt(o);for(o=0;o<r.getLength();o+=1)n[o]^=i.gexp(i.glog(r.getAt(o))+t);return c(n,0).mod(r)}};return e}var h=function(){var r=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],t=function(r,t){return{totalCount:r,dataCount:t}},n={getRSBlocks:function(n,e){var o=function(t,n){switch(n){case 1:return r[4*(t-1)+0];case 0:return r[4*(t-1)+1];case 3:return r[4*(t-1)+2];case 2:return r[4*(t-1)+3]}}(n,e);if(void 0===o)throw"bad rs block @ typeNumber:"+n+"/errorCorrectionLevel:"+e;for(var u=o.length/3,a=[],f=0;f<u;f+=1)for(var g=o[3*f+0],i=o[3*f+1],c=o[3*f+2],h=0;h<g;h+=1)a.push(t(i,c));return a}};return n}(),l=function(){var r=[],t=0,n={getBuffer:function(){return r},getAt:function(t){return 1==(r[Math.floor(t/8)]>>>7-t%8&1)},put:function(r,t){for(var e=0;e<t;e+=1)n.putBit(1==(r>>>t-e-1&1))},getLengthInBits:function(){return t},putBit:function(n){var e=Math.floor(t/8);r.length<=e&&r.push(0),n&&(r[e]|=128>>>t%8),t+=1}};return n},s=function(t){var n=a,e=r.stringToBytes(t),o={getMode:function(){return n},getLength:function(){return e.length},write:function(r){for(var t=0;t<e.length;t+=1)r.put(e[t],8)}};return o};return r}();qrcode.stringToBytesFuncs["UTF-8"]=function(r){for(var t=[],n=0;n<r.length;n++){var e=r.charCodeAt(n);e<128?t.push(e):e<2048?t.push(192|e>>6,128|63&e):e<55296||e>=57344?t.push(224|e>>12,128|e>>6&63,128|63&e):(n++,e=65536+((1023&e)<<10|1023&r.charCodeAt(n)),t.push(240|e>>18,128|e>>12&63,128|e>>6&63,128|63&e))}return t};
+</script>
+
+<script>
+/**
+ * Samsung TV Microsite — Kia Sportage (UK)
+ * Target: Tizen 10 (Chromium M130). ES5 only (ad-management preview).
+ *
+ * Screen 1: background video per highlight, LEFT/RIGHT switches option.
+ * Screen 2: colour picker, LEFT/RIGHT changes paint, car image swaps.
+ * DOWN / UP move between the screens.
+ */
+(function () {
+    'use strict';
+
+    window.$SAMSUNG = window.$SAMSUNG || {};
+
+    var KeyCodes = {
+        ENTER: [13, 29443],
+        RETURN: [10009, 88],   // 88 = X key, desktop testing
+        EXIT: [10182, 45],
+        LEFT: [37],
+        RIGHT: [39],
+        UP: [38, 29460],
+        DOWN: [40, 29461]
+    };
+
+    var isTizen = /tizen/i.test(navigator.userAgent.toLowerCase());
+    var DEBUG = false;
+
+    function logEvent(msg) {
+        if (DEBUG) { console.log('[Kia-Sportage-Microsite]', msg); }
+    }
+
+    // ── Content ──────────────────────────────────────────────────────
+    var KIA_DAM = 'https://www.kia.com/content/dam/kwcms/kme/';
+    var MY26 = KIA_DAM + 'global/en/assets/vehicles/sportage/my26/discover/';
+
+    /**
+     * Highlights. Video source order per option:
+     *   1. mp4      — progressive MP4 (set a relative path, e.g.
+     *                 'assets/video/design.mp4', once Kia masters are in
+     *                 the folder; preferred on TV — native decoder)
+     *   2. youtube  — official Kia YouTube film (id + optional start/end
+     *                 seconds for the loop segment)
+     *   3. poster   — Kia press still with slow Ken Burns zoom
+     */
+    var OPTIONS = [
+        {
+            id: 'design',
+            headline: 'A powerful vision for SUV styling.',
+            chips: ['Star Map DRLs', 'Two-tone roof', 'Up to 19" alloys'],
+            poster: MY26 + 'kia-sportage-ice-bl-my26_LS_34%20Front_with_Talent-1080x800.jpg',
+            mp4: 'assets/video/design.mp4',
+            youtube: { id: 'SWIMdn-Hh4M', start: 0, end: 0 }   // Kia Europe — "Behind every sport, there is a Sportage"
+        },
+        {
+            id: 'cabin',
+            headline: 'Outstanding spaciousness.',
+            chips: ['Generous rear legroom', 'Ambient lighting', 'Two-tone interior'],
+            poster: MY26 + 'kia-sportage-hev-gtl-my26_LS_InteriorDashboard_with_Talent_sRGB-1080x800.jpg',
+            mp4: '',
+            youtube: { id: '07zdDxR9GnQ', start: 0, end: 0 }   // Kia Worldwide — "The new Kia Sportage | Unveiling Film"
+        },
+        {
+            id: 'tech',
+            headline: 'Enhanced, safer driving.',
+            chips: ['Curved displays', 'Digital Key 2.0', 'HDA 2'],
+            poster: MY26 + 'kia-sportage-hev-gtl-my26_PD_Cluster_SportMode_sRGB-1080x800.jpg',
+            mp4: '',
+            youtube: { id: '77qqqhKB-kc', start: 0, end: 0 }   // Kia Canada — "Move confidently with ADAS"
+        }
+    ];
+
+    /**
+     * Vehicle renders — Kia's official 360° visualiser frames (kia.com
+     * global DAM): Sportage GT-Line Hybrid MY26, 24 frames per colour and
+     * wheel, 1919x850 JPG on a light studio backdrop.
+     *   HERO_FRAME 0000 = front three-quarter (screen 2)
+     *   SIDE_FRAME 0009 = side profile (screen 3, confirmed by eye)
+     * URL: VR_BASE/{vr}/{wheel}_alloy_wheel/kia-sportage-gtl-hev-my26-{vr without '-'}-{wheel}_{frame}.jpg
+     */
+    var VR_BASE = KIA_DAM + 'global/en/assets/360vr/sportage/my26/sportage-hev-gtl-my26/';
+    var HERO_FRAME = '0000';
+    var SIDE_FRAME = '0009';
+
+    function renderUrl(colour, wheel, frame) {
+        return VR_BASE + colour.vr + '/' + wheel + '_alloy_wheel/kia-sportage-gtl-hev-my26-' +
+            colour.vr.replace(/-/g, '') + '-' + wheel + '_' + frame + '.jpg';
+    }
+
+    /**
+     * Exterior colours with a GT-Line render set on kia.com (verified).
+     * `vr` = colour folder in the 360° set. UK "Fusion White" maps to the
+     * EU Deluxe White (HW2) render. `hex` backs the swatch if its image fails.
+     */
+    var SWATCH_BASE = KIA_DAM + 'uk/en/assets/vehicles/common/exterior-colour/';
+    var COLOURS = [
+        { id: 'wolf-grey',        name: 'Wolf Grey',        hex: '#7d8084', vr: 'waf-wolf-gray',        swatch: SWATCH_BASE + 'WAF_wolf-grey_0000.jpg' },
+        { id: 'magma-red',        name: 'Magma Red',        hex: '#9a1c22', vr: 'ard-magma-red',        swatch: SWATCH_BASE + 'ARD_magma_red_0000.jpg' },
+        { id: 'blue-flame',       name: 'Blue Flame',       hex: '#1f4e8c', vr: 'b3l-blue-flame',       swatch: SWATCH_BASE + 'B3L_blue_flame_0000.jpg' },
+        { id: 'experience-green', name: 'Experience Green', hex: '#4a5a46', vr: 'exg-experience-green', swatch: SWATCH_BASE + 'EXG_experience_green_0000.jpg' },
+        { id: 'fusion-white',     name: 'Fusion White',     hex: '#ecece8', vr: 'hw2-deluxe-white',     swatch: SWATCH_BASE + 'kia-fusion-white-metallic.jpg' }
+    ];
+
+    /**
+     * Trims with real renders: the two GT-Line wheel options in Kia's
+     * 360° set. Features from the kia.com/uk Sportage trim cards / spec.
+     */
+    // wheelName: Kia UK naming — 18" "Alloy Wheels with GT-Line Styling",
+    // 19" "Alloy Wheel (D-Type)" (kia.com/uk Sportage trim + spec pages).
+    var TRIMS = [
+        {
+            id: 'gt-line', name: 'GT-Line', wheel: 18, wheelLabel: '18" GT-Line alloy wheels',
+            wheelName: '18" GT-Line Alloy', fitted: 'GT-Line & GT-Line S petrol',
+            features: ['18" GT-Line alloy wheels', 'Gloss black mirrors & roof rails', 'Privacy glass', 'Heated seats & steering wheel']
+        },
+        {
+            id: 'gt-line-s-hybrid', name: 'GT-Line S Hybrid', wheel: 19, wheelLabel: '19" D-Type alloy wheels',
+            wheelName: '19" D-Type Alloy', fitted: 'GT-Line & GT-Line S Hybrid',
+            features: ['19" D-Type alloy wheels', 'Panoramic sunroof', 'Harman Kardon® sound', '360° surround view monitor']
+        }
+    ];
+
+    /**
+     * UK derivatives (kia.com/uk Sportage pricing + specification pages,
+     * Dec 2026). `wheel` = which GT-Line rim the derivative is fitted with
+     * per the WLTP-by-wheel table: 18" GT-Line → petrol GT-Line / GT-Line S;
+     * 19" GT-Line → Hybrid and Plug-in Hybrid GT-Line / GT-Line S.
+     * Pure and Storm use 17"/18" non-GT-Line rims that have no Kia render,
+     * so they can't be matched to a wheel picked on screen 3.
+     * mpg = WLTP combined (PHEV: weighted combined); otr = OTR £, standard paint.
+     */
+    var DERIVS = [
+        { grade: 'gt-line',   name: 'GT-Line',   wheel: 18, fuel: 'petrol', engine: '1.6 T-GDi',      bhp: 147, gearbox: '6-speed manual', box: 'mt',  drive: '2WD', zero62: 9.7, mpg: 40.3,  co2: 159, top: 119, otr: 33895 },
+        { grade: 'gt-line',   name: 'GT-Line',   wheel: 18, fuel: 'petrol', engine: '1.6 T-GDi',      bhp: 147, gearbox: '7-speed DCT',    box: 'dct', drive: '2WD', zero62: 9.4, mpg: 40.4,  co2: 160, top: 119, otr: 35595 },
+        { grade: 'gt-line-s', name: 'GT-Line S', wheel: 18, fuel: 'petrol', engine: '1.6 T-GDi',      bhp: 147, gearbox: '7-speed DCT',    box: 'dct', drive: '2WD', zero62: 9.4, mpg: 39.8,  co2: 162, top: 119, otr: 40785 },
+        { grade: 'gt-line',   name: 'GT-Line',   wheel: 19, fuel: 'hev',    engine: '1.6 T-GDi HEV',  bhp: 235, gearbox: '6-speed auto',   box: 'at',  drive: '2WD', zero62: 7.9, mpg: 50.4,  co2: 126, top: 121, otr: 37395 },
+        { grade: 'gt-line',   name: 'GT-Line',   wheel: 19, fuel: 'phev',   engine: '1.6 T-GDi PHEV', bhp: 283, gearbox: '6-speed auto',   box: 'at',  drive: '2WD', zero62: 7.5, mpg: 104.6, co2: 23,  ev: 44, top: 128, otr: 41095 },
+        { grade: 'gt-line',   name: 'GT-Line',   wheel: 19, fuel: 'phev',   engine: '1.6 T-GDi PHEV', bhp: 283, gearbox: '6-speed auto',   box: 'at',  drive: 'AWD', zero62: 7.8, mpg: 91.1,  co2: 26,  ev: 40, top: 128, otr: 42695 },
+        { grade: 'gt-line-s', name: 'GT-Line S', wheel: 19, fuel: 'hev',    engine: '1.6 T-GDi HEV',  bhp: 235, gearbox: '6-speed auto',   box: 'at',  drive: '2WD', zero62: 7.9, mpg: 49.5,  co2: 129, top: 121, otr: 42595 },
+        { grade: 'gt-line-s', name: 'GT-Line S', wheel: 19, fuel: 'hev',    engine: '1.6 T-GDi HEV',  bhp: 235, gearbox: '6-speed auto',   box: 'at',  drive: 'AWD', zero62: 8.1, mpg: 44.1,  co2: 145, top: 121, otr: 44195 },
+        { grade: 'gt-line-s', name: 'GT-Line S', wheel: 19, fuel: 'phev',   engine: '1.6 T-GDi PHEV', bhp: 283, gearbox: '6-speed auto',   box: 'at',  drive: 'AWD', zero62: 7.8, mpg: 88.2,  co2: 26,  ev: 40, top: 128, otr: 47895 }
+    ];
+
+    var FUELS = {
+        petrol: { badge: 'Petrol',         short: 'Petrol',  cls: '' },
+        hev:    { badge: 'Hybrid',         short: 'Hybrid',  cls: 'is-hev' },
+        phev:   { badge: 'Plug-in Hybrid', short: 'Plug-in', cls: 'is-phev' }
+    };
+
+    // Three equipment highlights per derivative (kia.com/uk spec tables),
+    // short enough for one row of chips at 18px (≈ 9.5px/char; row 776px).
+    function highlightsFor(d) {
+        if (d.grade === 'gt-line') {
+            return ['Heated seats & wheel', 'Privacy glass',
+                d.box === 'mt' ? 'Lane Follow Assist 2.0' : 'Highway Driving Assist'];
+        }
+        return ['Panoramic sunroof',
+            d.drive === 'AWD' ? 'AWD Terrain Mode' : 'Harman Kardon® sound',
+            d.fuel === 'hev' ? 'Remote Smart Parking' : 'Highway Driving Assist 2.0'];
+    }
+
+    function gbp(n) { return '£' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+    // ── Timing ───────────────────────────────────────────────────────
+    var TRANSITION_MS = 700;     // screen slide (matches #track CSS)
+    var MOVE_INTERVAL_MS = 180;  // key-repeat rate limit for LEFT/RIGHT
+    var SWAP_DEBOUNCE_MS = 250;  // only load the video the user settles on
+    var VIDEO_TIMEOUT_MS = 8000; // no playback by then → poster fallback
+    var KEY_DEDUPE_MS = 60;      // same key via $SAMSUNG + document
+
+    var state = { screen: 0, option: 0, colour: 0, trim: 1, locked: false };  // trim 1 = GT-Line S Hybrid (19")
+    var SCREEN_COUNT = 4;
+    var spec = { list: [], focus: 0, start: 0 };   // screen 4 carousel
+    var initialised = false;
+    var lastMoveAt = 0;
+    var lastKey = -1, lastKeyAt = 0;
+
+    function $(id) { return document.getElementById(id); }
+    function has(list, code) { return list.indexOf(code) >= 0; }
+    function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+    function now() { return new Date().getTime(); }
+
+    // ═════════════════════════════════════════════════════════════════
+    // Hero video controller — ONE active decoder at a time (TVs have a
+    // limited number of hardware decoders; the ad player may hold one).
+    // ═════════════════════════════════════════════════════════════════
+    var Hero = (function () {
+        var videoEl, ytWrap, posters = [];
+        var mode = 'none';            // 'mp4' | 'yt' | 'poster'
+        var current = -1;
+        var playing = false;
+        var paused = false;
+        var swapTimer = null, watchdog = null;
+        var yt = null, ytReady = false, ytRequested = false, ytApiFailed = false, ytIndex = -1;
+        var firstPlayCb = null;
+
+        function init(onFirstPlay) {
+            firstPlayCb = onFirstPlay;
+            videoEl = $('heroVideo');
+            ytWrap = $('ytWrap');
+
+            var holder = $('heroPosters');
+            var i, p;
+            for (i = 0; i < OPTIONS.length; i++) {
+                p = document.createElement('div');
+                p.className = 'hero-poster';
+                p.style.backgroundImage = 'url("' + OPTIONS[i].poster + '")';
+                holder.appendChild(p);
+                posters.push(p);
+            }
+
+            videoEl.addEventListener('playing', function () { if (mode === 'mp4') { onPlaying(); } });
+            videoEl.addEventListener('error', function () {
+                if (mode !== 'mp4') { return; }
+                logEvent('mp4 failed for ' + OPTIONS[current].id);
+                OPTIONS[current].mp4Failed = true;
+                load(current);
+            });
+        }
+
+        function showPoster(i, kenburns) {
+            var k;
+            for (k = 0; k < posters.length; k++) {
+                if (k === i) {
+                    posters[k].classList.add('is-visible');
+                    if (kenburns) { posters[k].classList.add('is-kenburns'); }
+                } else {
+                    posters[k].classList.remove('is-visible');
+                    posters[k].classList.remove('is-kenburns');
+                }
+            }
+        }
+
+        function hidePosters() {
+            var k;
+            for (k = 0; k < posters.length; k++) {
+                posters[k].classList.remove('is-visible');
+                posters[k].classList.remove('is-kenburns');
+            }
+        }
+
+        function notifyFirstPlay() {
+            if (firstPlayCb) { var cb = firstPlayCb; firstPlayCb = null; cb(); }
+        }
+
+        function onPlaying() {
+            playing = true;
+            clearTimeout(watchdog);
+            hidePosters();
+            notifyFirstPlay();
+        }
+
+        // Debounced selection — flicking LEFT/RIGHT only loads the last one.
+        function select(i, immediate) {
+            showPoster(i, false);
+            clearTimeout(swapTimer);
+            if (immediate) { load(i); return; }
+            swapTimer = setTimeout(function () { load(i); }, SWAP_DEBOUNCE_MS);
+        }
+
+        function load(i) {
+            var o = OPTIONS[i];
+            current = i;
+            playing = false;
+            clearTimeout(watchdog);
+            watchdog = setTimeout(function () {
+                if (!playing && current === i) {
+                    logEvent('video timeout: ' + o.id);
+                    showPoster(i, true);   // keep trying in background
+                    notifyFirstPlay();
+                }
+            }, VIDEO_TIMEOUT_MS);
+
+            if (o.mp4 && !o.mp4Failed) {
+                useMp4(o);
+            } else if (o.youtube && o.youtube.id && !o.ytFailed && !ytApiFailed) {
+                useYouTube(o);
+            } else {
+                usePoster(i);
+            }
+        }
+
+        function releaseMp4() {
+            try {
+                videoEl.pause();
+                videoEl.removeAttribute('src');
+                videoEl.load();                // frees the decoder
+            } catch (e) { /* ignore */ }
+            videoEl.classList.remove('is-active');
+        }
+
+        function releaseYouTube() {
+            if (yt && ytReady) {
+                try { yt.pauseVideo(); } catch (e) { /* ignore */ }
+            }
+            ytWrap.classList.remove('is-active');
+        }
+
+        function useMp4(o) {
+            releaseYouTube();
+            mode = 'mp4';
+            videoEl.classList.add('is-active');
+            videoEl.muted = true;
+            videoEl.src = o.mp4;
+            videoEl.load();
+            if (!paused) { safePlay(); }
+        }
+
+        function safePlay() {
+            var p = videoEl.play();
+            if (p && typeof p.catch === 'function') { p.catch(function () { /* autoplay blocked */ }); }
+        }
+
+        function usePoster(i) {
+            releaseMp4();
+            releaseYouTube();
+            mode = 'poster';
+            clearTimeout(watchdog);
+            showPoster(i, true);
+            notifyFirstPlay();
+        }
+
+        // ── YouTube (IFrame Player API, privacy-enhanced host) ──
+        function useYouTube(o) {
+            releaseMp4();
+            mode = 'yt';
+            ytWrap.classList.add('is-active');
+            if (!yt) {
+                requestYouTubeApi();
+            } else if (ytReady) {
+                cueYouTube(current);
+            }
+            // else: onReady will pick up `current`
+        }
+
+        function ytPlayerVars(o) {
+            var v = {
+                autoplay: 1, mute: 1, controls: 0, disablekb: 1, fs: 0,
+                iv_load_policy: 3, modestbranding: 1, playsinline: 1, rel: 0,
+                start: o.youtube.start || 0
+            };
+            if (o.youtube.end) { v.end = o.youtube.end; }
+            if (/^https?:/.test(window.location.protocol)) { v.origin = window.location.protocol + '//' + window.location.host; }
+            return v;
+        }
+
+        function requestYouTubeApi() {
+            if (ytRequested) { return; }
+            ytRequested = true;
+            window.onYouTubeIframeAPIReady = createYouTubePlayer;
+            var s = document.createElement('script');
+            s.src = 'https://www.youtube.com/iframe_api';
+            s.onerror = function () {
+                logEvent('YouTube API unavailable');
+                ytApiFailed = true;
+                if (mode === 'yt') { usePoster(current); }
+            };
+            document.getElementsByTagName('head')[0].appendChild(s);
+        }
+
+        function createYouTubePlayer() {
+            var o = OPTIONS[current];
+            ytIndex = current;
+            yt = new window.YT.Player('ytPlayer', {
+                host: 'https://www.youtube-nocookie.com',
+                width: 1920,
+                height: 1080,
+                videoId: o.youtube.id,
+                playerVars: ytPlayerVars(o),
+                events: {
+                    onReady: function (e) {
+                        ytReady = true;
+                        var f = e.target.getIframe && e.target.getIframe();
+                        if (f) { f.setAttribute('tabindex', '-1'); f.setAttribute('aria-hidden', 'true'); }
+                        e.target.mute();
+                        if (mode !== 'yt' || paused) { e.target.pauseVideo(); return; }
+                        if (ytIndex !== current) { cueYouTube(current); } else { e.target.playVideo(); }
+                        keepFocus();
+                    },
+                    onStateChange: onYouTubeState,
+                    onError: function (e) {
+                        logEvent('YouTube error ' + e.data + ' for ' + OPTIONS[ytIndex].id);
+                        OPTIONS[ytIndex].ytFailed = true;
+                        if (mode === 'yt' && ytIndex === current) { usePoster(current); }
+                    }
+                }
+            });
+        }
+
+        function cueYouTube(i) {
+            var o = OPTIONS[i];
+            var req = { videoId: o.youtube.id, startSeconds: o.youtube.start || 0 };
+            if (o.youtube.end) { req.endSeconds = o.youtube.end; }
+            ytIndex = i;
+            yt.mute();
+            if (paused) { yt.cueVideoById(req); } else { yt.loadVideoById(req); }
+        }
+
+        function onYouTubeState(e) {
+            var YTS = window.YT.PlayerState;
+            if (e.data === YTS.PLAYING) {
+                if (mode === 'yt' && ytIndex === current) { onPlaying(); }
+                keepFocus();
+            } else if (e.data === YTS.ENDED) {
+                // Loop the segment
+                yt.seekTo(OPTIONS[ytIndex].youtube.start || 0, true);
+                yt.playVideo();
+            }
+        }
+
+        // Make sure the iframe never keeps keyboard focus (remote keys must
+        // reach this document).
+        function keepFocus() {
+            var a = document.activeElement;
+            if (a && a.tagName === 'IFRAME') { a.blur(); }
+            try { window.focus(); } catch (e) { /* ignore */ }
+        }
+
+        function pause() {
+            paused = true;
+            if (mode === 'mp4') { videoEl.pause(); }
+            if (mode === 'yt' && yt && ytReady) { try { yt.pauseVideo(); } catch (e) { /* ignore */ } }
+        }
+
+        function resume() {
+            paused = false;
+            if (mode === 'mp4') { safePlay(); }
+            if (mode === 'yt' && yt && ytReady) {
+                if (ytIndex !== current) { cueYouTube(current); } else { try { yt.playVideo(); } catch (e) { /* ignore */ } }
+            }
+        }
+
+        // 0..1 progress through the current loop (drives the tab bar)
+        function progress() {
+            var t = 0, d = 0, o = OPTIONS[current], s, e;
+            if (!o || !playing) { return 0; }
+            if (mode === 'mp4') {
+                t = videoEl.currentTime || 0;
+                d = videoEl.duration || 0;
+                return d ? t / d : 0;
+            }
+            if (mode === 'yt' && yt && ytReady && yt.getCurrentTime) {
+                t = yt.getCurrentTime() || 0;
+                d = yt.getDuration() || 0;
+                s = o.youtube.start || 0;
+                e = o.youtube.end || d;
+                return (e - s) > 0 ? clamp((t - s) / (e - s), 0, 1) : 0;
+            }
+            return 0;
+        }
+
+        return { init: init, select: select, pause: pause, resume: resume, progress: progress };
+    })();
+
+    // ═════════════════════════════════════════════════════════════════
+    // Screen 1 — option tabs + copy
+    // ═════════════════════════════════════════════════════════════════
+    var tabs = [], tabFills = [], copySwapTimer = null;
+
+    function initTabs() {
+        var nodes = document.querySelectorAll('.option-tab');
+        var i;
+        for (i = 0; i < nodes.length; i++) {
+            tabs.push(nodes[i]);
+            tabFills.push(nodes[i].querySelector('.tab-progress-fill'));
+        }
+    }
+
+    function renderTabs() {
+        var i;
+        for (i = 0; i < tabs.length; i++) {
+            if (i === state.option) { tabs[i].classList.add('is-focused'); }
+            else { tabs[i].classList.remove('is-focused'); }
+            tabFills[i].style.width = '0%';
+        }
+    }
+
+    function writeCopy(o) {
+        var chips = $('heroChips');
+        var i, c;
+        $('heroHeadline').textContent = o.headline;
+        chips.innerHTML = '';
+        for (i = 0; i < o.chips.length; i++) {
+            c = document.createElement('div');
+            c.className = 'chip';
+            c.textContent = o.chips[i];
+            chips.appendChild(c);
+        }
+    }
+
+    function renderOption(animate) {
+        var o = OPTIONS[state.option];
+        var copy = $('heroCopy');
+        renderTabs();
+        if (!animate) { writeCopy(o); return; }
+        clearTimeout(copySwapTimer);
+        copy.classList.add('is-swapping');
+        copySwapTimer = setTimeout(function () {
+            writeCopy(OPTIONS[state.option]);
+            copy.classList.remove('is-swapping');
+        }, 180);
+    }
+
+    function moveOption(delta) {
+        var next = clamp(state.option + delta, 0, OPTIONS.length - 1);
+        if (next === state.option) { return; }
+        state.option = next;
+        renderOption(true);
+        Hero.select(next, false);
+        logEvent('option_view:' + OPTIONS[next].id);
+    }
+
+    function tickProgress() {
+        if (state.screen !== 0 || !tabFills[state.option]) { return; }
+        tabFills[state.option].style.width = (Hero.progress() * 100).toFixed(2) + '%';
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // Shared: cross-fading image pair + preload cache
+    // ═════════════════════════════════════════════════════════════════
+    function makeCrossfader(stageId, idA, idB) {
+        var stageEl = $(stageId);
+        var imgs = [$(idA), $(idB)];
+        var front = 0, token = 0;
+
+        function loaded(img, url) {
+            return img.getAttribute('src') === url && img.complete && img.naturalWidth > 0;
+        }
+
+        function show(url, alt) {
+            var my = ++token;
+            var back = imgs[1 - front];
+
+            function swap() {
+                if (my !== token) { return; }
+                stageEl.classList.remove('is-missing');
+                back.classList.add('is-front');
+                imgs[front].classList.remove('is-front');
+                front = 1 - front;
+            }
+
+            if (loaded(imgs[front], url)) { stageEl.classList.remove('is-missing'); return; }
+            back.alt = alt;
+            if (loaded(back, url)) { swap(); return; }
+            back.onload = swap;
+            back.onerror = function () {
+                if (my !== token) { return; }
+                stageEl.classList.add('is-missing');
+                imgs[front].classList.remove('is-front');
+            };
+            back.src = url;
+        }
+
+        return { show: show };
+    }
+
+    var preloadCache = {};
+    function preload(url) {
+        if (preloadCache[url]) { return; }
+        var img = new Image();
+        img.src = url;
+        preloadCache[url] = img;
+    }
+
+    function currentWheel() { return TRIMS[state.trim].wheel; }
+
+    // ═════════════════════════════════════════════════════════════════
+    // Screen 2 — colour configurator (front three-quarter render)
+    // ═════════════════════════════════════════════════════════════════
+    var swatchEls = [], carFader = null;
+
+    // Car centre x on the 1920 canvas: .render-stage left 260 + 1400/2 = 960
+    var CAR_CENTRE_X = 960, SWATCH = 72, SWATCH_GAP = 36;
+
+    function initColours() {
+        var wrap = $('swatches');
+        var i, el, rowW, rowLeft;
+        for (i = 0; i < COLOURS.length; i++) {
+            el = document.createElement('div');
+            el.className = 'swatch';
+            el.style.backgroundColor = COLOURS[i].hex;
+            el.style.backgroundImage = 'url("' + COLOURS[i].swatch + '")';
+            wrap.appendChild(el);
+            swatchEls.push(el);
+        }
+        // Row width = N*72 + (N-1)*36 (5 colours → 504); centre under the car → left 708.
+        rowW = COLOURS.length * SWATCH + (COLOURS.length - 1) * SWATCH_GAP;
+        rowLeft = CAR_CENTRE_X - rowW / 2;
+        wrap.style.left = rowLeft + 'px';
+        // Arrow buttons: 48px wide, 28px clear of the row.
+        $('swatchPrev').style.left = (rowLeft - 28 - 48) + 'px';
+        $('swatchNext').style.left = (rowLeft + rowW + 28) + 'px';
+
+        carFader = makeCrossfader('carStage', 'carImgA', 'carImgB');
+        renderColour();
+    }
+
+    function renderColour() {
+        var c = COLOURS[state.colour];
+        var t = TRIMS[state.trim];
+        var i;
+        for (i = 0; i < swatchEls.length; i++) {
+            if (i === state.colour) { swatchEls[i].classList.add('is-focused'); }
+            else { swatchEls[i].classList.remove('is-focused'); }
+        }
+        $('colourName').textContent = c.name;
+        $('colourTrim').textContent = 'Shown: Sportage ' + t.name + ' · ' + t.wheelLabel;
+        if (state.colour === 0) { $('swatchPrev').classList.add('is-disabled'); } else { $('swatchPrev').classList.remove('is-disabled'); }
+        if (state.colour === COLOURS.length - 1) { $('swatchNext').classList.add('is-disabled'); } else { $('swatchNext').classList.remove('is-disabled'); }
+        carFader.show(renderUrl(c, t.wheel, HERO_FRAME), 'Kia Sportage ' + t.name + ' in ' + c.name);
+    }
+
+    function moveColour(delta) {
+        var next = clamp(state.colour + delta, 0, COLOURS.length - 1);
+        if (next === state.colour) { return; }
+        state.colour = next;
+        renderColour();
+        preloadSides();
+        logEvent('colour_select:' + COLOURS[next].id);
+    }
+
+    // Warm the cache so colour swaps are instant — deferred until the
+    // hero video is playing so it doesn't compete with first paint.
+    function preloadCars() {
+        var i;
+        for (i = 0; i < COLOURS.length; i++) {
+            preload(renderUrl(COLOURS[i], currentWheel(), HERO_FRAME));
+        }
+    }
+
+    // Side profiles of the chosen colour, for every trim (screen 3).
+    function preloadSides() {
+        var i;
+        for (i = 0; i < TRIMS.length; i++) {
+            preload(renderUrl(COLOURS[state.colour], TRIMS[i].wheel, SIDE_FRAME));
+        }
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // Screen 3 — trims (side-profile render, real rims)
+    // ═════════════════════════════════════════════════════════════════
+    var trimTileEls = [], trimThumbs = [], sideFader = null;
+
+    /**
+     * Wheel chip crop. In side frame 0009 (1919x850) the left-hand wheel
+     * centre sits at ~26% from the left / ~68% from the top and the wheel
+     * is ~30% of the frame height (checked by eye) → centre (499, 578),
+     * diameter ≈ 255px. Scale so that diameter fills 82px of the 96px chip:
+     *   s = 82 / 255 = 0.3216 → background-size 617 x 273 px
+     *   position = 48 − 499·s, 48 − 578·s = −112.4px, −137.9px
+     */
+    var FRAME_W = 1919, FRAME_H = 850;
+    var WHEEL_CROP = { x: 0.26, y: 0.68, d: 0.30 };
+    var CHIP = 96, CHIP_WHEEL = 82;
+
+    function wheelChipStyle(el, url) {
+        var s = CHIP_WHEEL / (WHEEL_CROP.d * FRAME_H);
+        el.style.backgroundImage = 'url("' + url + '")';
+        el.style.backgroundSize = n1(FRAME_W * s) + 'px ' + n1(FRAME_H * s) + 'px';
+        el.style.backgroundPosition = n1(CHIP / 2 - WHEEL_CROP.x * FRAME_W * s) + 'px ' +
+            n1(CHIP / 2 - WHEEL_CROP.y * FRAME_H * s) + 'px';
+    }
+
+    function n1(v) { return Math.round(v * 10) / 10; }
+
+    function initTrims() {
+        var wrap = $('trimTiles');
+        var i, el;
+        for (i = 0; i < TRIMS.length; i++) {
+            el = document.createElement('div');
+            el.className = 'trim-tile';
+            el.innerHTML = '<div class="trim-thumb"></div>' +
+                '<div><div class="trim-tile-name"></div><div class="trim-tile-sub"></div></div>';
+            el.querySelector('.trim-tile-name').textContent = TRIMS[i].wheelName;
+            el.querySelector('.trim-tile-sub').textContent = TRIMS[i].fitted;
+            wrap.appendChild(el);
+            trimTileEls.push(el);
+            trimThumbs.push(el.querySelector('.trim-thumb'));
+        }
+        sideFader = makeCrossfader('sideStage', 'sideImgA', 'sideImgB');
+    }
+
+    function renderTrims() {
+        var c = COLOURS[state.colour];
+        var t = TRIMS[state.trim];
+        var i, url;
+
+        for (i = 0; i < trimTileEls.length; i++) {
+            if (i === state.trim) { trimTileEls[i].classList.add('is-focused'); }
+            else { trimTileEls[i].classList.remove('is-focused'); }
+            // Chip = that option's real rim, cropped from its side render
+            url = renderUrl(c, TRIMS[i].wheel, SIDE_FRAME);
+            if (trimThumbs[i].getAttribute('data-src') !== url) {
+                trimThumbs[i].setAttribute('data-src', url);
+                wheelChipStyle(trimThumbs[i], url);
+            }
+        }
+        if (state.trim === 0) { $('trimPrev').classList.add('is-disabled'); } else { $('trimPrev').classList.remove('is-disabled'); }
+        if (state.trim === TRIMS.length - 1) { $('trimNext').classList.add('is-disabled'); } else { $('trimNext').classList.remove('is-disabled'); }
+
+        $('trimEyebrow').textContent = 'Trim level · ' + c.name;
+        $('trimName').textContent = 'Sportage ' + t.name;
+        $('trimFeatures').textContent = t.features.join('  ·  ');
+        sideFader.show(renderUrl(c, t.wheel, SIDE_FRAME), 'Kia Sportage ' + t.name + ' in ' + c.name + ', side view');
+    }
+
+    function moveTrim(delta) {
+        var next = clamp(state.trim + delta, 0, TRIMS.length - 1);
+        if (next === state.trim) { return; }
+        state.trim = next;
+        renderTrims();
+        logEvent('trim_select:' + TRIMS[next].id);
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // Screen 4 — specification carousel (max 2 cards visible)
+    //
+    // Card step = 840 + 48 = 888px. `spec.start` = first visible card;
+    // the window scrolls only when focus would leave it (focus ∈ [start, start+1]).
+    // ═════════════════════════════════════════════════════════════════
+    var SPEC_STEP = 888, SPEC_VISIBLE = 2;
+
+    // Four headline figures. Fuel and drive are already in the badge and
+    // the subtitle; plug-ins show electric range instead of MPG.
+    function statsFor(d) {
+        return [
+            ['Power', d.bhp + ' bhp'],
+            ['0–62 mph', d.zero62.toFixed(1) + ' s'],
+            d.ev ? ['EV range', d.ev + ' mi'] : ['MPG combined', d.mpg.toFixed(1)],
+            ['CO₂', d.co2 + ' g/km']
+        ];
+    }
+
+    function specCard(d, imgUrl, colourName) {
+        var f = FUELS[d.fuel];
+        var stats = statsFor(d);
+        var chips = highlightsFor(d);
+        var i, h = '';
+        h += '<div class="spec-img"><img alt=""></div>';
+        h += '<div class="spec-body">';
+        h += '<div class="spec-name-row"><div class="spec-name"></div><div class="spec-badge ' + f.cls + '"></div></div>';
+        h += '<div class="spec-sub"></div>';
+        h += '<div class="spec-stats">';
+        for (i = 0; i < stats.length; i++) {
+            h += '<div class="spec-stat"><div class="spec-stat-label"></div><div class="spec-stat-value"></div></div>';
+        }
+        h += '</div><div class="spec-chips">';
+        for (i = 0; i < chips.length; i++) { h += '<div class="spec-chip"></div>'; }
+        h += '</div>';
+        h += '<div class="spec-price-row"><span class="spec-price-from">From</span>' +
+            '<span class="spec-price"></span><span class="spec-price-note">OTR</span>' +
+            '<div class="spec-send" role="button">Send to me</div></div>';
+        h += '</div>';
+
+        var el = document.createElement('div');
+        el.className = 'spec-card';
+        el.innerHTML = h;
+        el.querySelector('.spec-send').onclick = function () { openQr(d); };
+
+        // Text via textContent (no HTML injection from data)
+        var img = el.querySelector('.spec-img img');
+        img.onerror = function () { this.style.visibility = 'hidden'; };
+        img.alt = 'Kia Sportage ' + d.name + ' in ' + colourName;
+        img.src = imgUrl;
+        el.querySelector('.spec-name').textContent = d.name;
+        el.querySelector('.spec-badge').textContent = f.badge;
+        el.querySelector('.spec-sub').textContent = d.engine + ' ' + d.bhp + ' bhp · ' + d.gearbox + ' · ' + d.drive;
+        var labels = el.querySelectorAll('.spec-stat-label');
+        var values = el.querySelectorAll('.spec-stat-value');
+        for (i = 0; i < stats.length; i++) {
+            labels[i].textContent = stats[i][0];
+            values[i].textContent = stats[i][1];
+        }
+        var chipEls = el.querySelectorAll('.spec-chip');
+        for (i = 0; i < chips.length; i++) { chipEls[i].textContent = chips[i]; }
+        el.querySelector('.spec-price').textContent = gbp(d.otr);
+        return el;
+    }
+
+    // Rebuilt on every entry to screen 4: filtered by the wheel chosen on
+    // screen 3, pictured in the colour chosen on screen 2.
+    function buildSpecs() {
+        var c = COLOURS[state.colour];
+        var t = TRIMS[state.trim];
+        var track = $('specTrack');
+        var imgUrl = renderUrl(c, t.wheel, HERO_FRAME);
+        var i;
+
+        spec.list = [];
+        for (i = 0; i < DERIVS.length; i++) {
+            if (DERIVS[i].wheel === t.wheel) { spec.list.push(DERIVS[i]); }
+        }
+        spec.focus = 0;
+        spec.start = 0;
+
+        track.innerHTML = '';
+        for (i = 0; i < spec.list.length; i++) {
+            track.appendChild(specCard(spec.list[i], imgUrl, c.name));
+        }
+        $('specEyebrow').textContent = c.name + ' · ' + t.wheelName + ' · ' + spec.list.length + ' specifications';
+        renderSpecs();
+    }
+
+    function renderSpecs() {
+        var cards = $('specTrack').children;
+        var n = spec.list.length;
+        var i, x;
+        for (i = 0; i < cards.length; i++) {
+            if (i === spec.focus) { cards[i].classList.add('is-focused'); }
+            else { cards[i].classList.remove('is-focused'); }
+        }
+        x = 'translateX(' + (-SPEC_STEP * spec.start) + 'px)';
+        $('specTrack').style.webkitTransform = x;
+        $('specTrack').style.transform = x;
+        $('specCounter').textContent = (n ? spec.focus + 1 : 0) + ' / ' + n;
+        if (spec.focus === 0) { $('specPrev').classList.add('is-disabled'); } else { $('specPrev').classList.remove('is-disabled'); }
+        if (spec.focus >= n - 1) { $('specNext').classList.add('is-disabled'); } else { $('specNext').classList.remove('is-disabled'); }
+    }
+
+    function moveSpec(delta) {
+        var next = clamp(spec.focus + delta, 0, spec.list.length - 1);
+        if (next === spec.focus) { return; }
+        spec.focus = next;
+        if (spec.focus < spec.start) { spec.start = spec.focus; }
+        if (spec.focus > spec.start + SPEC_VISIBLE - 1) { spec.start = spec.focus - SPEC_VISIBLE + 1; }
+        renderSpecs();
+        logEvent('spec_view:' + spec.list[next].name + ' ' + spec.list[next].fuel + ' ' + spec.list[next].drive);
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // Screen navigation
+    // ═════════════════════════════════════════════════════════════════
+    function goToScreen(n) {
+        if (n === state.screen || n < 0 || n >= SCREEN_COUNT) { return; }
+        var y = 'translateY(' + (-1080 * n) + 'px)';
+        var track = $('track');
+        state.screen = n;
+        state.locked = true;
+        track.style.webkitTransform = y;
+        track.style.transform = y;
+        if (n === 0) {
+            Hero.resume();
+        } else {
+            Hero.pause();            // release the video while off-screen
+        }
+        if (n === 1) {
+            renderColour();          // wheels follow the trim chosen on screen 3
+            preloadCars();
+            preloadSides();
+        }
+        if (n === 2) {
+            renderTrims();           // side view follows the colour chosen on screen 2
+        }
+        if (n === 3) {
+            buildSpecs();            // derivatives for the chosen wheel, in the chosen colour
+        }
+        setTimeout(function () { state.locked = false; }, TRANSITION_MS);
+        logEvent('screen_change:' + ['highlights', 'colours', 'trims', 'specs'][n]);
+    }
+
+    function rateLimited() {
+        var t = now();
+        if (t - lastMoveAt < MOVE_INTERVAL_MS) { return true; }
+        lastMoveAt = t;
+        return false;
+    }
+
+    function closeMicrosite(exitRoute) {
+        logEvent('Closing microsite: ' + exitRoute);
+        Hero.pause();
+        if (isTizen) {
+            setTimeout(function () {
+                window.parent.postMessage('{"close":""}', "*");
+            }, 1000);
+        }
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // "Send to me" — QR code for the chosen specification (screen 4).
+    // Scanning opens the Kia UK specification page through the same
+    // tracking relay the other variants use (rtb.adgrx.com/scans).
+    // ═════════════════════════════════════════════════════════════════
+    var KIA_SPEC_PAGE = 'https://www.kia.com/uk/new-cars/sportage/specification/';
+    // PLACEHOLDER adid (CAMPAIGN-FLIGHT-CREATIVE). Override with ?adid=… in the
+    // URL, or replace this default with the real IDs before any live test.
+    var ADID_DEFAULT = '0-0-0';
+    var PASSTHROUGH = ['isTizen', 'deviceCountry', 'deviceModel', 'deviceFirmware', 'msLibraryId'];
+    var qr = { open: false };
+
+    function buildSpecUrl(d) {
+        var params = new URLSearchParams(window.location.search);
+        var target = KIA_SPEC_PAGE + '?grade=' + encodeURIComponent(d.grade) +
+            '&wheel=' + d.wheel + '&fuel=' + d.fuel + '&gearbox=' + d.box + '&drive=' + d.drive;
+        var i;
+        for (i = 0; i < PASSTHROUGH.length; i++) {
+            if (params.has(PASSTHROUGH[i])) {
+                target += '&' + PASSTHROUGH[i] + '=' + encodeURIComponent(params.get(PASSTHROUGH[i]));
+            }
+        }
+        var adid = (params.get('adid') || ADID_DEFAULT).split('-');
+        return 'https://rtb.adgrx.com/scans?flight_id=' + (adid[1] || '0') +
+            '&creative_id=' + (adid[2] || '0') + '&target_url=' + encodeURIComponent(target);
+    }
+
+    function renderQr(container, text) {
+        try {
+            var q = qrcode(0, 'M');
+            q.addData(text);
+            q.make();
+            var m = q.getModuleCount();
+            var quiet = 4, s = 6;               // 4-module quiet zone, 6 px per module
+            var size = (m + 2 * quiet) * s;
+            var c = document.createElement('canvas');
+            c.width = size;
+            c.height = size;
+            var ctx = c.getContext('2d');
+            var x, y;
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, size, size);
+            ctx.fillStyle = '#0b0d0c';
+            for (y = 0; y < m; y++) {
+                for (x = 0; x < m; x++) {
+                    if (q.isDark(y, x)) { ctx.fillRect((x + quiet) * s, (y + quiet) * s, s, s); }
+                }
+            }
+            container.innerHTML = '';
+            container.appendChild(c);
+        } catch (e) {
+            logEvent('QR render failed: ' + e);
+        }
+    }
+
+    function openQr(d) {
+        if (!d) { return; }
+        renderQr($('qrCanvasWrap'), buildSpecUrl(d));
+        $('qrSub').textContent = d.name + ' · ' + d.engine + ' · ' + d.gearbox + ' · ' + d.drive;
+        $('qrOverlay').classList.add('is-open');
+        qr.open = true;
+        logEvent('qr_open:' + d.name + ' ' + d.fuel + ' ' + d.drive);
+    }
+
+    function closeQr() {
+        $('qrOverlay').classList.remove('is-open');
+        qr.open = false;
+    }
+
+    function onKeyDown(event) {
+        if (!event) { return; }
+        var keyCode = event.keyCode;
+        var t = now();
+
+        // The same physical press can arrive via $SAMSUNG.onKeyDown and
+        // the document listener — handle it once.
+        if (keyCode === lastKey && t - lastKeyAt < KEY_DEDUPE_MS) { return; }
+        lastKey = keyCode;
+        lastKeyAt = t;
+
+        if (has(KeyCodes.EXIT, keyCode)) {
+            closeMicrosite('remoteExitButton');
+            return;
+        }
+        if (has(KeyCodes.RETURN, keyCode)) {
+            if (qr.open) { closeQr(); return; }
+            // TV "back" convention: step back one screen, close from screen 1
+            if (state.screen > 0) {
+                if (!state.locked) { goToScreen(state.screen - 1); }
+                return;
+            }
+            closeMicrosite('remoteReturnButton');
+            return;
+        }
+
+        var isArrow = has(KeyCodes.LEFT, keyCode) || has(KeyCodes.RIGHT, keyCode) ||
+            has(KeyCodes.UP, keyCode) || has(KeyCodes.DOWN, keyCode);
+        if (isArrow && event.preventDefault) { event.preventDefault(); }
+
+        // QR overlay is modal: OK or UP closes it, everything else is swallowed.
+        if (qr.open) {
+            if (has(KeyCodes.ENTER, keyCode) || has(KeyCodes.UP, keyCode)) { closeQr(); }
+            return;
+        }
+
+        // Ignore input during the screen slide.
+        if (state.locked) { return; }
+
+        if (state.screen === 0) {
+            if (has(KeyCodes.LEFT, keyCode)) { if (!rateLimited()) { moveOption(-1); } return; }
+            if (has(KeyCodes.RIGHT, keyCode)) { if (!rateLimited()) { moveOption(1); } return; }
+            if (has(KeyCodes.DOWN, keyCode)) { goToScreen(1); return; }
+            return; // UP / ENTER: no-op on the first screen
+        }
+
+        if (state.screen === 1) {
+            if (has(KeyCodes.LEFT, keyCode)) { if (!rateLimited()) { moveColour(-1); } return; }
+            if (has(KeyCodes.RIGHT, keyCode)) { if (!rateLimited()) { moveColour(1); } return; }
+            if (has(KeyCodes.UP, keyCode)) { goToScreen(0); return; }
+            if (has(KeyCodes.DOWN, keyCode)) { goToScreen(2); return; }
+            return;
+        }
+
+        if (state.screen === 2) {   // Screen 3 — trims / wheels
+            if (has(KeyCodes.LEFT, keyCode)) { if (!rateLimited()) { moveTrim(-1); } return; }
+            if (has(KeyCodes.RIGHT, keyCode)) { if (!rateLimited()) { moveTrim(1); } return; }
+            if (has(KeyCodes.UP, keyCode)) { goToScreen(1); return; }
+            if (has(KeyCodes.DOWN, keyCode)) { goToScreen(3); return; }
+            return;
+        }
+
+        // Screen 4 — specification carousel
+        if (has(KeyCodes.LEFT, keyCode)) { if (!rateLimited()) { moveSpec(-1); } return; }
+        if (has(KeyCodes.RIGHT, keyCode)) { if (!rateLimited()) { moveSpec(1); } return; }
+        if (has(KeyCodes.UP, keyCode)) { goToScreen(2); return; }
+        if (has(KeyCodes.ENTER, keyCode)) { openQr(spec.list[spec.focus]); return; }
+    }
+
+    function onLoad() {
+        if (initialised) { return; }
+        initialised = true;
+        logEvent('Microsite loading. Platform: ' + (isTizen ? 'Tizen' : 'Browser'));
+
+        var logo = $('brandLogo');
+        logo.onerror = function () { $('brandRow').classList.add('is-logo-missing'); };
+        if (logo.complete && !logo.naturalWidth) { $('brandRow').classList.add('is-logo-missing'); }
+
+        initTabs();
+        renderOption(false);
+        initColours();
+        initTrims();
+        renderTrims();
+        $('qrOverlay').onclick = function (e) { if (e.target === this) { closeQr(); } };
+
+        Hero.init(function () {
+            // First frame is on screen — now warm the car image cache.
+            setTimeout(preloadCars, 1500);
+        });
+        Hero.select(state.option, true);
+        setInterval(tickProgress, 250);
+
+        if (isTizen) {
+            setTimeout(function () {
+                window.parent.postMessage('{"registerKey":"Return"}', "*");
+            }, 2000);
+        }
+
+        logEvent('Microsite ready.');
+    }
+
+    window.$SAMSUNG.onLoad = onLoad;
+    window.$SAMSUNG.onKeyDown = onKeyDown;
+    window.$SAMSUNG.closeMicrosite = closeMicrosite;
+
+    document.addEventListener('keydown', onKeyDown);
+
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+        onLoad();
+    } else {
+        document.addEventListener('DOMContentLoaded', onLoad);
+    }
+})();
+</script>
+
+</body>
+</html>

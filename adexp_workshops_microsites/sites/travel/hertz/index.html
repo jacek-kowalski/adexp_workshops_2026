@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hertz | Find Your Drive</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+  body { background: #101113; color: white; font-family: Arial, Helvetica, sans-serif; }
+  button { font: inherit; }
+
+  .screen {
+    position: relative; width: 100%; height: 100%; min-height: 340px;
+    overflow: hidden; isolation: isolate; background: #111214;
+  }
+  .background {
+    position: absolute; inset: 0; z-index: -3;
+    background:
+      radial-gradient(ellipse at 70% 55%, #3b3e40 0%, #202326 27%, transparent 58%),
+      linear-gradient(125deg, #0d0e0f, #181a1b 65%, #0c0d0e);
+  }
+  .grid {
+    position: absolute; left: 0; right: 0; bottom: -25%; height: 70%; z-index: -2;
+    transform: perspective(350px) rotateX(58deg);
+    background-image: linear-gradient(#ffffff12 1px, transparent 1px), linear-gradient(90deg, #ffffff12 1px, transparent 1px);
+    background-size: 70px 55px;
+    mask-image: linear-gradient(transparent, black 45%);
+  }
+  .glow {
+    position: absolute; width: 55%; height: 55%; right: 1%; top: 26%; z-index: -2;
+    background: radial-gradient(ellipse, #ffe10013, transparent 65%);
+  }
+  .frame { position: absolute; inset: 5.5% 5.5% 5%; display: flex; flex-direction: column; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; }
+  .logo { font-size: clamp(29px, 3.2vw, 61px); font-weight: 900; font-style: italic; letter-spacing: -.09em; line-height: .9; }
+  .logo span { color: #ffdf00; }
+  .header-right { font-size: clamp(8px, .7vw, 13px); letter-spacing: .2em; color: #b7b9b9; font-weight: bold; text-transform: uppercase; }
+  .header-right b { color: #ffdf00; }
+  .main { flex: 1; display: flex; align-items: center; }
+  .question-content { width: 100%; max-width: 1500px; }
+  .eyebrow { color: #ffdf00; font-size: clamp(9px, .85vw, 16px); letter-spacing: .22em; font-weight: bold; text-transform: uppercase; }
+  h1 { font-size: clamp(34px, 4.7vw, 90px); line-height: 1.03; letter-spacing: -.045em; margin: .25em 0 .55em; font-weight: 800; }
+
+  .answers { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(12px, 1.4vw, 26px); }
+  .answer {
+    position: relative; min-height: clamp(105px, 12vw, 225px); padding: clamp(16px, 1.8vw, 34px);
+    border: 3px solid #686d6e; background: #25282a; color: white; text-align: left;
+    cursor: pointer; display: flex; flex-direction: column; justify-content: space-between;
+    outline: none; transition: background .16s, border-color .16s, transform .16s, box-shadow .16s;
+  }
+  .answer.focused {
+    background: #ffdf00; border-color: #ffdf00; color: #101112;
+    transform: translateY(-5px); box-shadow: 0 0 0 3px white, 0 10px 35px #0008;
+  }
+  .answer-number { font-size: clamp(9px, .75vw, 14px); font-weight: 800; letter-spacing: .16em; opacity: .7; }
+  .answer-label { font-size: clamp(20px, 2.4vw, 46px); line-height: 1.08; font-weight: 800; letter-spacing: -.035em; }
+  .answer-action { font-size: clamp(9px, .75vw, 14px); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; visibility: hidden; }
+  .answer.focused .answer-action { visibility: visible; }
+  .progress { display: flex; gap: 7px; margin-top: clamp(24px, 2.5vw, 48px); }
+  .progress span { width: clamp(28px, 3vw, 56px); height: 4px; background: #626565; }
+  .progress span.active { background: #ffdf00; }
+  .footer { display: flex; justify-content: space-between; align-items: flex-end; gap: 15px; }
+  .hint { color: #e2e3e1; font-size: clamp(10px, .8vw, 15px); }
+  .hint b { color: #ffdf00; }
+  .fine { color: #a7aaa9; font-size: clamp(7px, .58vw, 11px); text-align: right; }
+
+  .results { display: none; flex: 1; align-items: center; }
+  .results.active { display: flex; }
+  .result-layout { width: 100%; display: grid; grid-template-columns: 39% 61%; align-items: center; }
+  .result-left { position: relative; z-index: 1; }
+  .result-title { font-size: clamp(31px, 4vw, 76px); line-height: .98; letter-spacing: -.05em; font-weight: 800; margin: .24em 0 .3em; }
+  .badge { display: inline-block; padding: .5em .7em; color: #161616; background: #ffdf00; font-size: clamp(8px, .72vw, 14px); font-weight: 900; letter-spacing: .13em; text-transform: uppercase; }
+  .badge.alt { color: #d7d9d7; background: #383b3c; }
+  .model { margin: .8em 0 .18em; font-size: clamp(24px, 2.8vw, 53px); font-weight: 800; letter-spacing: -.035em; }
+  .category { color: #c4c6c5; font-size: clamp(11px, 1vw, 19px); margin-bottom: 1.35em; }
+  .specs { display: flex; gap: clamp(16px, 2vw, 38px); }
+  .spec { border-top: 2px solid #777b7a; padding-top: .55em; min-width: 4em; }
+  .spec small { display: block; color: #aeb1b0; font-size: clamp(8px, .65vw, 12px); letter-spacing: .13em; text-transform: uppercase; margin-bottom: .45em; }
+  .spec strong { font-size: clamp(13px, 1.2vw, 23px); }
+  .cta {
+    display: inline-flex; align-items: center; gap: 2em; margin-top: clamp(18px, 2vw, 38px);
+    background: #ffdf00; border: 2px solid #ffdf00; color: #151515;
+    padding: .8em 1.35em; font-size: clamp(13px, 1.1vw, 21px); font-weight: 800;
+    cursor: pointer; outline: 2px solid white; outline-offset: 4px;
+  }
+  .cta:hover, .cta:focus-visible { background: white; border-color: white; outline-color: #ffdf00; }
+  .result-right { position: relative; min-width: 0; text-align: center; }
+  .car-stage { position: relative; width: 100%; height: clamp(145px, 24vw, 440px); }
+  .car-stage:after { content: ""; position: absolute; width: 60%; height: 8%; left: 20%; bottom: 11%; background: #000; filter: blur(15px); opacity: .8; border-radius: 50%; z-index: -1; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .car-nav { display: flex; align-items: center; justify-content: center; gap: clamp(18px, 2vw, 38px); }
+  .arrow { border: 0; padding: 5px; background: none; color: white; font-size: clamp(27px, 3vw, 56px); line-height: 1; cursor: pointer; }
+  .arrow:hover { color: #ffdf00; }
+  .arrow:focus-visible { outline: 2px solid #ffdf00; outline-offset: 3px; }
+  .car-count { font-size: clamp(11px, .85vw, 16px); letter-spacing: .2em; color: #d1d3d2; }
+  .car-count strong { color: #ffdf00; }
+
+  .qr-screen { display: none; flex: 1; align-items: center; gap: 10%; }
+  .qr-screen.active { display: flex; }
+  .qr-copy { width: 48%; }
+  .qr-copy h1 { margin-bottom: .35em; }
+  .qr-model { color: #ffdf00; font-size: clamp(20px, 2.2vw, 42px); font-weight: bold; }
+  .qr-panel { text-align: center; }
+  .qr-box { background: white; padding: clamp(12px, 1.2vw, 24px); width: clamp(125px, 18vw, 340px); aspect-ratio: 1; }
+  .qr-box svg { display: block; width: 100%; height: 100%; }
+  .qr-label { font-size: clamp(15px, 1.4vw, 27px); font-weight: bold; margin: .7em 0 0; }
+  .back { border: 0; padding: 0; background: none; color: #e2e3e1; cursor: pointer; font-size: inherit; }
+  .back:focus-visible { outline: 2px solid #ffdf00; outline-offset: 5px; }
+
+  @media(max-width:650px) {
+    .frame { inset: 5%; }
+    .answers { gap: 9px; }
+    .answer { padding: 12px; }
+    .answer-label { font-size: clamp(17px, 3.4vw, 24px); }
+    .result-layout { grid-template-columns: 48% 52%; }
+    .result-title { font-size: clamp(27px, 5vw, 40px); }
+    .specs { gap: 10px; }
+    .car-stage { height: 25vw; min-height: 120px; }
+    .cta { margin-top: 15px; }
+    .qr-copy { width: 52%; }
+    .qr-box { width: clamp(115px, 23vw, 170px); }
+    .fine { max-width: 45%; }
+  }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="background"></div><div class="grid"></div><div class="glow"></div>
+  <div class="frame">
+    <header class="header">
+      <div class="logo" aria-label="Hertz">Hertz<span>.</span></div>
+      <div class="header-right">Find your drive <b>//</b> Hertz</div>
+    </header>
+
+    <main class="main" id="questions">
+      <div class="question-content">
+        <div class="eyebrow" id="question-number">Question 01 / 03</div>
+        <h1 id="question-title">How many people?</h1>
+        <div class="answers" aria-label="Choose an answer">
+          <button class="answer focused"><span class="answer-number">01</span><span class="answer-label">1–2 people</span><span class="answer-action">Press OK →</span></button>
+          <button class="answer"><span class="answer-number">02</span><span class="answer-label">3–4 people</span><span class="answer-action">Press OK →</span></button>
+          <button class="answer"><span class="answer-number">03</span><span class="answer-label">5 people</span><span class="answer-action">Press OK →</span></button>
+        </div>
+        <div class="progress" aria-hidden="true"><span class="active"></span><span></span><span></span></div>
+      </div>
+    </main>
+
+    <section class="results" id="results" aria-live="polite">
+      <div class="result-layout">
+        <div class="result-left">
+          <div class="eyebrow">Your garage / 3 cars</div>
+          <div class="result-title">Pick your<br>drive.</div>
+          <div class="badge" id="badge">Recommended for you</div>
+          <div class="model" id="model">Volkswagen Golf</div>
+          <div class="category" id="category">Compact hatchback</div>
+          <div class="specs">
+            <div class="spec"><small>Seats</small><strong id="seats">5</strong></div>
+            <div class="spec"><small>Style</small><strong id="style">Compact</strong></div>
+            <div class="spec"><small>Best for</small><strong id="best">City trips</strong></div>
+          </div>
+          <button class="cta" id="explore">Explore with Hertz <span>→</span></button>
+        </div>
+        <div class="result-right">
+          <div class="car-stage">
+            <canvas id="car-canvas" aria-label="A slowly rotating 3D illustration of the selected car"></canvas>
+          </div>
+          <div class="car-nav">
+            <button class="arrow" id="car-prev" aria-label="Previous car" tabindex="-1">‹</button>
+            <span class="car-count"><strong id="car-index">01</strong> / 03</span>
+            <button class="arrow" id="car-next" aria-label="Next car" tabindex="-1">›</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="qr-screen" id="qr-screen">
+      <div class="qr-copy">
+        <div class="eyebrow">Your choice</div>
+        <h1>Ready to<br>roll?</h1>
+        <div class="qr-model" id="qr-model"></div>
+      </div>
+      <div class="qr-panel">
+        <div class="qr-box" id="qr" aria-label="QR code for the Hertz website"></div>
+        <div class="qr-label">Scan to explore Hertz</div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="hint" id="hint"><b>‹ &nbsp; ›</b> Move &nbsp;&nbsp; <b>OK</b> Select</div>
+      <div class="fine" id="fine">Concept demo. Vehicle examples; availability varies.</div>
+    </footer>
+  </div>
+</div>
+
+<script>
+const questions = [
+  { title: 'How many people?', choices: ['1–2 people', '3–4 people', '5 people'] },
+  { title: 'How long is your trip?', choices: ['1–2 days', '3–7 days', 'A week or more'] },
+  { title: 'How luxurious?', choices: ['Keep it simple', 'A little extra', 'All the way'] }
+];
+const cars = [
+  { model: 'Volkswagen Golf', category: 'Compact hatchback', seats: '5', style: 'Compact', best: 'City trips', paint: ['#c5c8c3','#a0a5a1','#7d8582','#e1e3df'] },
+  { model: 'Volvo XC60', category: 'Premium SUV', seats: '5', style: 'SUV', best: 'Long trips', paint: ['#9bb2b8','#789399','#607a80','#c2d0d2'] },
+  { model: 'Mercedes-Benz E-Class', category: 'Luxury saloon', seats: '5', style: 'Saloon', best: 'Comfort', paint: ['#999fa2','#777f82','#5c6366','#c2c7c8'] }
+];
+let questionIndex = 0, choiceIndex = 0, answers = [], carIndex = 0, recommended = 0, view = 'questions';
+const qscreen = document.getElementById('questions');
+const results = document.getElementById('results');
+const qrScreen = document.getElementById('qr-screen');
+const answerButtons = [...document.querySelectorAll('.answer')];
+const explore = document.getElementById('explore');
+const hint = document.getElementById('hint');
+const fine = document.getElementById('fine');
+
+function showQuestion(focus = false) {
+  const q = questions[questionIndex];
+  document.getElementById('question-number').textContent = 'Question 0' + (questionIndex + 1) + ' / 03';
+  document.getElementById('question-title').textContent = q.title;
+  answerButtons.forEach((button, i) => {
+    button.querySelector('.answer-label').textContent = q.choices[i];
+    button.classList.toggle('focused', i === choiceIndex);
+    button.setAttribute('aria-label', q.choices[i]);
+    button.tabIndex = i === choiceIndex ? 0 : -1;
+  });
+  document.querySelectorAll('.progress span').forEach((el, i) => el.classList.toggle('active', i <= questionIndex));
+  if (focus) answerButtons[choiceIndex].focus();
+}
+function moveAnswer(delta) {
+  choiceIndex = (choiceIndex + delta + answerButtons.length) % answerButtons.length;
+  showQuestion(true);
+}
+function chooseAnswer(i) {
+  answers[questionIndex] = i;
+  if (questionIndex < questions.length - 1) {
+    questionIndex++; choiceIndex = 0; showQuestion(true);
+  } else {
+    recommended = answers[2] === 2 ? 2 : (answers[0] === 2 || answers[1] === 2 || answers[2] === 1 ? 1 : 0);
+    carIndex = recommended; showResults();
+  }
+}
+function renderCar() {
+  const c = cars[carIndex];
+  document.getElementById('model').textContent = c.model;
+  document.getElementById('category').textContent = c.category;
+  document.getElementById('seats').textContent = c.seats;
+  document.getElementById('style').textContent = c.style;
+  document.getElementById('best').textContent = c.best;
+  document.getElementById('car-index').textContent = '0' + (carIndex + 1);
+  const badge = document.getElementById('badge');
+  badge.textContent = carIndex === recommended ? 'Recommended for you' : 'Another option';
+  badge.classList.toggle('alt', carIndex !== recommended);
+}
+function showResults() {
+  view = 'results'; qscreen.style.display = 'none'; qrScreen.classList.remove('active'); results.classList.add('active');
+  hint.innerHTML = '<b>‹ &nbsp; ›</b> Browse cars &nbsp;&nbsp; <b>OK</b> Select &nbsp;&nbsp; <b>↩</b> Back';
+  fine.textContent = 'Illustrative models and 3D car. Availability varies.';
+  renderCar(); explore.focus();
+}
+function moveCar(delta) {
+  carIndex = (carIndex + delta + cars.length) % cars.length;
+  renderCar();
+}
+function showQR() {
+  view = 'qr'; results.classList.remove('active'); qrScreen.classList.add('active');
+  document.getElementById('qr-model').textContent = cars[carIndex].model;
+  hint.innerHTML = '<button class="back" id="back">↩ &nbsp; Back to cars</button>';
+  fine.textContent = 'Demo only. No car is reserved; the QR opens Hertz.com.';
+  document.getElementById('back').addEventListener('click', showResults);
+  document.getElementById('back').focus();
+}
+function back() {
+  if (view === 'qr') return showResults();
+  if (view === 'results') {
+    view = 'questions'; results.classList.remove('active'); qscreen.style.display = 'flex';
+    questionIndex = 2; choiceIndex = answers[2]; showQuestion(true);
+    hint.innerHTML = '<b>‹ &nbsp; ›</b> Move &nbsp;&nbsp; <b>OK</b> Select &nbsp;&nbsp; <b>↩</b> Back';
+    fine.textContent = 'Concept demo. Vehicle examples; availability varies.';
+  } else if (questionIndex > 0) {
+    questionIndex--; choiceIndex = answers[questionIndex]; showQuestion(true);
+  }
+}
+answerButtons.forEach((button, i) => {
+  button.addEventListener('focus', () => { choiceIndex = i; showQuestion(); });
+  button.addEventListener('mouseenter', () => { choiceIndex = i; showQuestion(); });
+  button.addEventListener('click', () => chooseAnswer(i));
+});
+document.getElementById('car-prev').addEventListener('click', () => moveCar(-1));
+document.getElementById('car-next').addEventListener('click', () => moveCar(1));
+explore.addEventListener('click', showQR);
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    if (view === 'qr') return;
+    e.preventDefault();
+    const d = e.key === 'ArrowRight' ? 1 : -1;
+    if (view === 'questions') moveAnswer(d);
+    else { moveCar(d); explore.focus(); }
+  } else if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'BrowserBack') {
+    e.preventDefault(); back();
+  } else if ((e.key === 'Enter' || e.key === ' ') && view === 'questions' && !answerButtons.includes(document.activeElement)) {
+    e.preventDefault(); chooseAnswer(choiceIndex);
+  } else if ((e.key === 'Enter' || e.key === ' ') && view === 'results' && document.activeElement !== explore) {
+    e.preventDefault(); showQR();
+  }
+});
+
+/* A lightweight rotating 3D car, drawn without external assets. */
+const canvas = document.getElementById('car-canvas');
+const ctx = canvas.getContext('2d');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let angle = 0.65;
+let lastTime = 0;
+
+function face(points, color, stroke = '#202629') {
+  return { points, color, stroke };
+}
+function carGeometry(index) {
+  const p = cars[index].paint;
+  const roof = index === 1 ? 1.50 : index === 2 ? 1.28 : 1.34;
+  const rear = index === 1 ? -1.02 : -0.84;
+  const bodyY = index === 1 ? .81 : .72;
+  const parts = [];
+  const add = (points, color, stroke) => parts.push(face(points, color, stroke));
+  const A = [-2.05,.31,-.72], B = [2.05,.31,-.72], C = [2.05,bodyY,-.72], D = [-2.05,bodyY,-.72];
+  const E = [-2.05,.31,.72], F = [2.05,.31,.72], G = [2.05,bodyY,.72], H = [-2.05,bodyY,.72];
+  add([A,B,C,D],p[2]); add([E,F,G,H],p[0]); add([A,E,H,D],p[1]); add([B,F,G,C],p[1]);
+  add([D,C,G,H],p[3]);
+  const r1=[rear,bodyY,-.65], r2=[1.20,bodyY,-.65], r3=[.65,roof,-.51], r4=[rear+.32,roof,-.51];
+  const s1=[rear,bodyY,.65], s2=[1.20,bodyY,.65], s3=[.65,roof,.51], s4=[rear+.32,roof,.51];
+  add([r1,r2,r3,r4], '#273438', '#829092');
+  add([s1,s2,s3,s4], '#344449', '#9ba9a8');
+  add([r2,s2,s3,r3], '#39494b', '#92a1a0');
+  add([r1,s1,s4,r4], '#283437', '#829092');
+  add([r4,r3,s3,s4], p[3]);
+  [-1,1].forEach(side => {
+    const z = side * .665;
+    add([[-.05,bodyY+.02,z],[.02,bodyY+.02,z],[.02,roof-.025,side*.515],[-.05,roof-.025,side*.515]], '#1a2122');
+    add([[-.80,bodyY+.08,z],[.90,bodyY+.08,z],[.90,bodyY+.105,z],[-.80,bodyY+.105,z]], '#9ba5a2');
+    add([[-.70,bodyY-.15,side*.728],[-.38,bodyY-.15,side*.728],[-.38,bodyY-.12,side*.728],[-.70,bodyY-.12,side*.728]], '#d8ddda');
+    add([[.30,bodyY-.15,side*.728],[.62,bodyY-.15,side*.728],[.62,bodyY-.12,side*.728],[.30,bodyY-.12,side*.728]], '#d8ddda');
+  });
+  add([[2.055,.46,-.57],[2.055,.46,.57],[2.055,.59,.57],[2.055,.59,-.57]], '#202629');
+  add([[2.06,.63,-.65],[2.06,.63,-.31],[2.06,.72,-.31],[2.06,.72,-.65]], '#fff0b0');
+  add([[2.06,.63,.31],[2.06,.63,.65],[2.06,.72,.65],[2.06,.72,.31]], '#fff0b0');
+  add([[-2.06,.61,-.65],[-2.06,.61,-.31],[-2.06,.71,-.31],[-2.06,.71,-.65]], '#d94a3f');
+  add([[-2.06,.61,.31],[-2.06,.61,.65],[-2.06,.71,.65],[-2.06,.71,.31]], '#d94a3f');
+
+  [-1,1].forEach(side => [-1.25,1.25].forEach(x => {
+    const z = side * .745;
+    const ring = (radius, count, color, depth) => {
+      const points = [];
+      for (let i=0;i<count;i++) {
+        const a = i * Math.PI * 2 / count;
+        points.push([x + Math.cos(a)*radius, .30 + Math.sin(a)*radius, z + side*depth]);
+      }
+      add(points, color, '#131718');
+    };
+    ring(.34, 20, '#121617', 0);
+    ring(.22, 16, '#aeb8b7', .012);
+    ring(.12, 12, '#525d5e', .018);
+    ring(.045, 10, '#d7dfdc', .022);
+  }));
+  return parts;
+}
+function drawCar(time) {
+  requestAnimationFrame(drawCar);
+  if (view !== 'results') { lastTime = time; return; }
+  if (!lastTime) lastTime = time;
+  if (!reducedMotion.matches) angle += Math.min(time - lastTime, 50) * .0003;
+  lastTime = time;
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.round(rect.width * dpr)), h = Math.max(1, Math.round(rect.height * dpr));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  ctx.clearRect(0,0,w,h);
+  const scale = Math.min(w / 5.4, h / 3.25);
+  const ca = Math.cos(angle), sa = Math.sin(angle);
+  const project = ([x,y,z]) => {
+    const rx = x*ca - z*sa;
+    const depth = x*sa + z*ca;
+    return { x: w*.5 + rx*scale, y: h*.66 - y*scale + depth*scale*.24, depth };
+  };
+  const faces = carGeometry(carIndex).map(f => {
+    const pts = f.points.map(project);
+    return { ...f, pts, depth: pts.reduce((sum,p)=>sum+p.depth,0)/pts.length };
+  }).sort((a,b)=>a.depth-b.depth);
+  faces.forEach(f => {
+    ctx.beginPath();
+    f.pts.forEach((p,i) => i ? ctx.lineTo(p.x,p.y) : ctx.moveTo(p.x,p.y));
+    ctx.closePath(); ctx.fillStyle=f.color; ctx.fill();
+    ctx.strokeStyle=f.stroke; ctx.lineWidth=Math.max(1,scale*.008); ctx.stroke();
+  });
+}
+requestAnimationFrame(drawCar);
+
+const matrix='11111110101011110110001111111/10000010011111001010001000001/10111010111000001100101011101/10111010111010110001001011101/10111010100110101101101011101/10000010001101011001101000001/11111110101010101010101111111/00000000001010011110000000000/11110010101111010000010011101/00101000101011110101111110001/00111011111111001010001110110/01110001011000001100101110001/01011110011010110001000001100/00011000000110101101001100111/00111111010101011001111110111/01001101111100101001000110010/11110010100010111100110011010/00010100110000101110110101110/10100010000001111100010100100/00110001001101011001001000100/01110111010001101010111111100/00000000101000011010100011111/11111110001000110101101011010/10000010001111110011100011000/10111010001100001010111110100/10111010100101000010010011010/10111010111010100111110100101/10000010110011010111100101010/11111110111100000111100001010'.split('/');
+const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+svg.setAttribute('viewBox','-4 -4 37 37');svg.setAttribute('shape-rendering','crispEdges');
+matrix.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==='1'){const r=document.createElementNS(ns,'rect');r.setAttribute('x',x);r.setAttribute('y',y);r.setAttribute('width',1);r.setAttribute('height',1);r.setAttribute('fill','#111');svg.appendChild(r)}}));
+document.getElementById('qr').appendChild(svg);
+showQuestion();
+</script>
+</body>
+</html>
